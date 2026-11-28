@@ -946,20 +946,45 @@ class Main(DocumentOps, W.QMainWindow):
             self.open(p)
 
     def open(self, path, password=None):
-        for i in range(self.tabs.count()):
-            w = self.tabs.widget(i)
-            if isinstance(w, Canvas) and w.doc.path == path:
-                self.tabs.setCurrentIndex(i)
-                return
-        try:
-            d = Document(path, password)
-        except PermissionError:
-            pw, ok = W.QInputDialog.getText(self, "Password", f"Password for {os.path.basename(path)}:", W.QLineEdit.Password)
-            return self.open(path, pw) if ok else None
-        except Exception as e:  # unreadable or corrupt file
-            return W.QMessageBox.critical(self, "Open failed", str(e))
-        self.prefs.add_recent(path)
-        self._attach(d, os.path.basename(path))
+        """Open `path` in a new tab. If it is open already, switch to its tab, unless another program changed the file
+        since and the user asks to see that version: it then opens as a copy with no file of its own."""
+        tab = next((i for i in range(self.tabs.count())
+                    if isinstance(self.tabs.widget(i), Canvas) and self.tabs.widget(i).doc.path == path), None)
+        if tab is not None and not (self.tabs.widget(tab).doc.changed_on_disk and self._ask_open_changed() == "copy"):
+            self.tabs.setCurrentIndex(tab)
+            return
+        while True:
+            try:
+                d = Document(path, password)
+                break
+            except PermissionError:
+                password, ok = W.QInputDialog.getText(self, "Password", f"Password for {os.path.basename(path)}:",
+                                                      W.QLineEdit.Password)
+                if not ok:
+                    return None
+            except Exception as e:  # unreadable or corrupt file
+                return W.QMessageBox.critical(self, "Open failed", str(e))
+        if tab is None:
+            self.prefs.add_recent(path)
+            self._attach(d, os.path.basename(path))
+            return
+        d.path = None                  # saving asks for a file name: never overwrite either version silently
+        d.suggested_path = path
+        d.suggested_label = "on disk"
+        self._attach(d, f"{os.path.basename(path)} (on disk)")
+
+    def _ask_open_changed(self) -> str:
+        """The file being opened is open in a tab, and another program changed it since. Returns 'copy' or 'switch'."""
+        box = W.QMessageBox(self)
+        box.setWindowTitle("File changed on disk")
+        box.setIcon(W.QMessageBox.Question)
+        box.setText("This file is already open, and another program has changed it since. "
+                    "The open tab shows your version, not the one on disk.")
+        copy = box.addButton("Open the version on disk as a copy", W.QMessageBox.AcceptRole)
+        switch = box.addButton("Switch to the open tab", W.QMessageBox.RejectRole)
+        box.setDefaultButton(switch)
+        box.exec_()
+        return "copy" if box.clickedButton() is copy else "switch"
 
     def _attach(self, d: Document, title):
         cv = Canvas(d)
@@ -1282,7 +1307,8 @@ class Main(DocumentOps, W.QMainWindow):
         if d and d.path:
             name = os.path.basename(d.path)
         elif d and getattr(d, "suggested_path", None):
-            name = os.path.basename(d.suggested_path) + " (recovered)"     # restored after a crash, not saved yet
+            # not saved yet: restored after a crash, or the version on disk of a file open in another tab
+            name = f"{os.path.basename(d.suggested_path)} ({getattr(d, 'suggested_label', 'recovered')})"
         else:
             name = "Untitled"
         return ("*" if d.modified else "") + name

@@ -1454,6 +1454,13 @@ class Document(SheetOps, PageOps):
     def render(self, pno, zoom=1.0, clip=None) -> fitz.Pixmap:
         return self._page(pno).get_pixmap(matrix=fitz.Matrix(zoom, zoom), annots=True, clip=clip)
 
+    @property
+    def changed_on_disk(self) -> bool:
+        """True if another program changed this document's file since the document read or last wrote it.
+        False if the file is gone."""
+        now = _disk_state(self.path)
+        return now is not None and self._disk is not None and now != self._disk
+
     def save(self, path=None, force=False, **opts):
         """Save (to `path`, or in place). A document opened with a password stays encrypted with it.
         An in-place save raises FileChangedError if another program changed the file since it was opened or last
