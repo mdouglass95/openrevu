@@ -234,7 +234,9 @@ scales and the viewport. Expect the Markups List to show the lengths and the are
 within 0.1%. Perimeters, volumes, counts, diameters, angles and areas with cut-outs stay plain shapes in Revu. Then in OpenRevu,
 recalibrate the page and resize one length: Revu must show the new OpenRevu value. Delete the viewport in Revu, save, and open the file
 in OpenRevu: the viewport must be gone, and the length that was inside it must show the value Revu now gives it (Revu measures it
-again at the page scale).
+again at the page scale), both in the Markups List and on its label on the page. The tab title has no `*`. Save, and open the file
+again: the label keeps the new value. Without Revu, open `tests/data/revu/OpenRevuRoundTrip_revu.pdf` from the repository: the label
+of VL1 on page 1 must read `8.00 ft`, like its value in the Markups List.
 
 **T29 Resize a measurement.** Select an area and drag its corner handle. Expect the label and value to change. Resize an angle.
 A **Count** marker must refuse to resize and say why.
