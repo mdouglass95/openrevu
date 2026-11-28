@@ -472,6 +472,6 @@ class DocumentOps:
         except Exception as e:
             return W.QMessageBox.warning(self, "Signatures", str(e))
         W.QMessageBox.information(self, "Signatures", "\n".join(
-            f"{s['field']}: {s['signer']} — " + ("VALID and TRUSTED" if s["verdict_ok"] else
+            f"{s['field']}: {s['signer']} — " + ("VALID and TRUSTED (revocation not checked)" if s["verdict_ok"] else
             f"NOT VERIFIED ({'intact' if s['intact'] else 'MODIFIED'}, {'trusted' if s['trusted'] else 'untrusted'}, "
             f"{'unchanged since signing' if s['whole_file'] else 'EDITED AFTER SIGNING'})") for s in sigs) or "No signatures")

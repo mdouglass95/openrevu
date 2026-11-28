@@ -49,7 +49,8 @@ def verify_signatures(path, trust_roots=()):
 
     Returns a list of dicts: field, signer, intact (bytes unmodified since signing), valid (cryptographically
     correct), trusted (chains to one of trust_roots), whole_file (nothing appended after signing), summary,
-    verdict_ok (all of the above — use this, not `intact` or `trusted` alone)."""
+    verdict_ok (all of the above — use this, not `intact` or `trusted` alone). Revocation is not checked
+    (nothing is fetched from the network)."""
     _need()
     from pyhanko.keys import load_cert_from_pemder
     from pyhanko.pdf_utils.reader import PdfFileReader
