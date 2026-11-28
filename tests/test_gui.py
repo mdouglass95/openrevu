@@ -975,3 +975,17 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
     assert calls == [1]
     w.left_dock.hide(); calls.clear(); w._after_change()
     assert calls == []
+
+
+def test_signature_dialog_says_revocation_was_not_checked(app, tmp_path, selfsigned, monkeypatch):
+    from openrevu.sign import sign_pdf
+    plain = tmp_path / "plain.pdf"
+    d = fitz.open(); d.new_page().insert_text((72, 100), "Sealed"); d.save(plain)
+    p12, pem = selfsigned()
+    out = tmp_path / "signed.pdf"
+    sign_pdf(str(plain), str(out), p12, "pw")
+    shown = []
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([pem], "")))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "information", staticmethod(lambda parent, title, text: shown.append(text)))
+    Main(str(out)).verify_signatures()
+    assert "VALID and TRUSTED (revocation not checked)" in shown[0]
