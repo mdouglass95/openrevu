@@ -253,7 +253,7 @@ def test_rotating_a_page_keeps_its_viewport_on_the_same_part_of_the_drawing(tmp_
     assert doc.scale_at(0, [(592, 200)]).unit_per_pt == pytest.approx(DETAIL.unit_per_pt)
     assert doc.scale_at(0, [(200, 200)]) == doc.scale_for(0)      # where the viewport was before the turn
     out = _saved(doc, tmp_path)
-    assert [list(b) for b, _, _ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]   # Revu sees no move
+    assert [list(b) for b, *_ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]   # Revu sees no move
     assert _visual_viewports(Document(str(out))) == [(0, [492, 100, 692, 300])]
     doc.undo()
     assert _visual_viewports(doc) == [(0, [100, 100, 300, 300])]
@@ -265,7 +265,7 @@ def test_cropping_a_page_keeps_its_viewports_on_the_same_part_of_the_drawing(tmp
     doc.crop_page(0, (50, 50, 500, 700))
     assert _visual_viewports(doc) == [(0, [50, 50, 250, 250])]
     assert doc.scale_at(0, [(60, 60)]).unit_per_pt == pytest.approx(DETAIL.unit_per_pt)
-    assert [list(b) for b, _, _ in _viewports(_saved(doc, tmp_path))] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
+    assert [list(b) for b, *_ in _viewports(_saved(doc, tmp_path))] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
 
 
 def test_a_crop_that_cuts_a_viewport_off_the_page_keeps_the_whole_viewport(tmp_path):
@@ -277,7 +277,7 @@ def test_a_crop_that_cuts_a_viewport_off_the_page_keeps_the_whole_viewport(tmp_p
     doc.crop_page(0, (300, 300, 412, 592))                        # the viewport is now wholly off the page
     assert _visual_viewports(doc) == [(0, [-400, -400, -200, -200])]
     out = _saved(doc, tmp_path)
-    assert [list(b) for b, _, _ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
+    assert [list(b) for b, *_ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
     doc.undo(); doc.undo()                                        # undoing the crops shows it where it was set
     assert _visual_viewports(doc) == [(0, [100, 100, 300, 300])]
 

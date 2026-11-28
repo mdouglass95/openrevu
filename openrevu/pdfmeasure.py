@@ -83,19 +83,20 @@ def measure(doc: fitz.Document, m):
 
 
 def _viewport(doc: fitz.Document, item):
-    """(bbox, (unit, factor), default) of one /VP entry, or None if it has no usable /BBox and /Measure."""
+    """(bbox, (unit, factor), default, named) of one /VP entry, or None if it has no usable /BBox and /Measure."""
     v = resolve(doc, item)
     if not isinstance(v, dict):
         return None
     bbox, m = v.get("BBox"), measure(doc, v.get("Measure"))
     if m and isinstance(bbox, list) and len(bbox) == 4 and all(type(n) in (int, float) for n in bbox):
-        return fitz.Rect(bbox).normalize(), m, v.get(DEFAULT_KEY) is True
+        return fitz.Rect(bbox).normalize(), m, v.get(DEFAULT_KEY) is True, "Name" in v
     return None
 
 
 def page_viewports(doc: fitz.Document, pno: int):
-    """[(bbox, (unit, factor), default)] for the /VP viewports of a page that have a /Measure. bbox is in PDF user
-    space; default is True for a page viewport that OpenRevu wrote from the document's default scale."""
+    """[(bbox, (unit, factor), default, named)] for the /VP viewports of a page that have a /Measure. bbox is in PDF
+    user space; default is True for a page viewport that OpenRevu wrote from the document's default scale; named is
+    True if the viewport has a /Name, which Revu gives its detail viewports and not its page-scale viewport."""
     vp = key(doc, doc.page_xref(pno), "VP")
     return [v for item in (vp if isinstance(vp, list) else []) if (v := _viewport(doc, item))]
 
@@ -119,15 +120,16 @@ def measure_source(unit: str, factor: float) -> str:
 def set_page_viewports(doc: fitz.Document, pno: int, page, details) -> None:
     """Replace the measuring viewports in the /VP of a page with `page` (the page scale, or None) and `details` (the
     viewports of parts of the page), each as page_viewports returns it: (bbox in PDF user space, (unit, factor),
-    default). /VP entries that this module cannot read (other kinds of viewport) are kept.
+    default, named). /VP entries that this module cannot read (other kinds of viewport) are kept.
 
     Revu ignores a page-scale viewport without an /NM id, and a detail viewport with neither /NM nor /Name. Revu's own
-    page-scale viewport has no /Name and its detail viewports have /Name (Viewport), so these are written the same way."""
+    page-scale viewport has no /Name and its detail viewports have /Name (Viewport); a named viewport is written with
+    /Name (Viewport)."""
     xref = doc.page_xref(pno)
     vp = key(doc, xref, "VP")
     keep = [f"{i.num} 0 R" for i in (vp if isinstance(vp, list) else []) if isinstance(i, Ref) and _viewport(doc, i) is None]
     new = []
-    for i, ((bbox, m, default), named) in enumerate(([(page, False)] if page else []) + [(d, True) for d in details]):
+    for i, (bbox, m, default, named) in enumerate(([page] if page else []) + details):
         box = " ".join(_num(c) for c in bbox)
         nm = hashlib.sha1(f"{xref} {i} {box} {m}".encode()).hexdigest()[:16].upper()
         new.append(f"<</Type/Viewport/BBox[{box}]" + ("/Name(Viewport)" if named else "")
