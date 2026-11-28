@@ -1061,6 +1061,25 @@ def test_sheet_index_bookmarks_and_links(tmp_path):
     assert all(l["page"] != p for p in range(3) for l in d.links(p))
 
 
+def test_auto_hyperlinks_twice_adds_no_duplicate_links(tmp_path):
+    d = Document(sheets_pdf(tmp_path / "set.pdf"))
+    d.auto_bookmarks()
+    first = d.auto_hyperlinks()
+    count = lambda: [len(d.links(p)) for p in range(3)]
+    after_first = count()
+    assert first == 4 and d.auto_hyperlinks() == 0
+    assert count() == after_first
+
+
+def test_auto_hyperlinks_skips_a_word_that_a_link_to_that_sheet_already_covers(tmp_path):
+    d = Document(sheets_pdf(tmp_path / "set.pdf"))
+    d.auto_bookmarks()
+    word = next(w for w in d.doc[0].get_text("words") if w[4].strip(".,") == "S-201")
+    d.add_link_goto(0, fitz.Rect(*word[:4]), 2)
+    assert d.auto_hyperlinks() == 3          # page 1's S-201 already has its link
+    assert len(d.links(0)) == 1
+
+
 def test_cli_sheets(tmp_path):
     from openrevu.cli import main
     out = str(tmp_path / "o.pdf")
