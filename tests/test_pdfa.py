@@ -185,3 +185,12 @@ def test_a_ghostscript_failure_shows_the_cause(tmp_path):
         pdfa.convert(str(tmp_path / "missing.pdf"), str(tmp_path / "o.pdf"), check=False)
     assert "exit code" in str(e.value) and "missing.pdf" in str(e.value)       # the cause is in the message, not just "failed"
     assert not (tmp_path / "o.pdf").exists()                                    # and no partial output is left behind
+
+
+@needs_gs
+def test_ghostscript_runs_in_safe_mode(doc, tmp_path, monkeypatch):
+    seen = []
+    real_run = pdfa.subprocess.run
+    monkeypatch.setattr(pdfa.subprocess, "run", lambda cmd, *a, **k: seen.append(cmd) or real_run(cmd, *a, **k))
+    doc.export_pdfa(str(tmp_path / "safe.pdf"))
+    assert "-dSAFER" in seen[0]
