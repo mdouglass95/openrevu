@@ -948,7 +948,7 @@ class Main(DocumentOps, W.QMainWindow):
     def open(self, path, password=None):
         for i in range(self.tabs.count()):
             w = self.tabs.widget(i)
-            if isinstance(w, Canvas) and w.doc.path == path:
+            if isinstance(w, Canvas) and w.doc.path and same_file(w.doc.path, path):
                 self.tabs.setCurrentIndex(i)
                 return
         try:
