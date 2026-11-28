@@ -424,8 +424,14 @@ class PageOps:
     def optimize(self, path):
         """Save with maximum structural compression; returns (before, after) byte sizes."""
         self._store_scales()
-        unmodified = self.path is not None and not self.modified     # then the file on disk is the "before"
-        before = os.path.getsize(self.path) if unmodified else len(self.doc.tobytes())
+        before = None
+        if self.path is not None and not self.modified:     # then the file on disk is the "before"
+            try:
+                before = os.path.getsize(self.path)
+            except OSError:                                  # the file is gone: measure the document instead
+                pass
+        if before is None:
+            before = len(self.doc.tobytes())
         self.doc.save(path, garbage=4, clean=True, deflate=True, deflate_images=True, deflate_fonts=True,
                       **self._encryption_kwargs())
         return before, os.path.getsize(path)
