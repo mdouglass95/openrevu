@@ -563,6 +563,24 @@ def test_metadata_optimize(pdf, tmp_path):
     assert after > 0 and fitz.open(out).metadata["title"] == "T"
 
 
+def test_optimize_reports_the_file_size_as_before_for_an_unmodified_document(pdf, tmp_path):
+    with open(pdf, "ab") as f:
+        f.write(b"\n% " + b"padding " * 5000)     # bytes a re-serialization would drop: only the file shows them
+    d = Document(pdf)
+    before, after = d.optimize(str(tmp_path / "opt.pdf"))
+    assert before == os.path.getsize(pdf)
+    assert after == os.path.getsize(tmp_path / "opt.pdf")
+
+
+def test_optimize_measures_a_modified_document_not_its_file(pdf, tmp_path):
+    with open(pdf, "ab") as f:
+        f.write(b"\n% " + b"padding " * 5000)
+    d = Document(pdf)
+    d.add_rect(0, fitz.Rect(10, 10, 50, 50))
+    before, _ = d.optimize(str(tmp_path / "opt.pdf"))
+    assert before < os.path.getsize(pdf)       # the edit is in `before`; the file on disk does not have it
+
+
 def test_forms_and_layers(tmp_path):
     d = fitz.open(); p = d.new_page()
     w = fitz.Widget(); w.field_name = "name"; w.field_type = fitz.PDF_WIDGET_TYPE_TEXT
