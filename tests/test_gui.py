@@ -989,3 +989,10 @@ def test_signature_dialog_says_revocation_was_not_checked(app, tmp_path, selfsig
     monkeypatch.setattr(QtWidgets.QMessageBox, "information", staticmethod(lambda parent, title, text: shown.append(text)))
     Main(str(out)).verify_signatures()
     assert "VALID and TRUSTED (revocation not checked)" in shown[0]
+
+
+def test_opening_a_file_by_another_spelling_of_its_path_reuses_its_tab(win, tmp_path):
+    (tmp_path / "sub").mkdir()
+    before = win.tabs.count()
+    win.open(str(tmp_path / "sub" / ".." / "a.pdf"))
+    assert win.tabs.count() == before
