@@ -111,6 +111,17 @@ def test_naming_the_documents_own_path_is_still_an_in_place_save(pdf):
         d.save(pdf)
 
 
+def test_changed_on_disk_sees_other_programs_but_not_the_documents_own_saves(pdf):
+    d = Document(pdf)
+    assert not d.changed_on_disk
+    colleague_edits(pdf)
+    assert d.changed_on_disk
+    d.save(force=True)
+    assert not d.changed_on_disk
+    os.remove(pdf)                 # a deleted file holds nothing of anyone else's
+    assert not d.changed_on_disk
+
+
 # --- GUI ---
 
 pytest.importorskip("PyQt5")
@@ -217,3 +228,51 @@ def test_a_save_to_another_spelling_of_the_same_file_is_checked(tmp_path, monkey
         with pytest.raises(FileChangedError):
             d.save(spelling)
     assert d.path == "a.pdf"
+
+
+# --- Opening a file that is already open (issue #59) ---
+
+def colleague_rewrites(path):
+    """Another program saves its own version of the file, with different content."""
+    _pdf(path, "their version")
+    colleague_touches(path)
+
+
+def test_opening_an_open_file_that_is_unchanged_on_disk_switches_to_its_tab(win, pdf, tmp_path):
+    win.open(_pdf(tmp_path / "b.pdf"))
+    win.open(pdf)                                   # no question: an unexpected dialog fails the test
+    assert win.tabs.count() == 2 and win.tabs.currentIndex() == 0
+
+
+def test_opening_an_open_file_changed_on_disk_asks_and_switches_by_default(win, pdf, monkeypatch, tmp_path):
+    win.open(_pdf(tmp_path / "b.pdf"))
+    colleague_rewrites(pdf)
+    seen = answer_with(monkeypatch, "Switch to the open tab")
+    win.open(pdf)
+    assert seen["asked"] == 1 and seen["default"] == "Switch to the open tab"
+    assert "changed" in seen["text"]
+    assert win.tabs.count() == 2 and win.tabs.currentIndex() == 0
+    assert len(win.doc.markups()) == 1 and win.doc.modified          # the open tab keeps its unsaved changes
+
+
+def test_the_version_on_disk_opens_as_an_unsaved_copy_beside_the_open_tab(win, pdf, monkeypatch, tmp_path):
+    colleague_rewrites(pdf)
+    theirs = Path(pdf).read_bytes()
+    answer_with(monkeypatch, "Open the version on disk as a copy")
+    win.open(pdf)
+    assert win.tabs.count() == 2 and win.tabs.currentIndex() == 1
+    assert win.tabs.tabText(1) == "a.pdf (on disk)"
+    assert "their version" in win.doc.doc[0].get_text() and win.doc.markups() == []
+    mine = win.tabs.widget(0).doc
+    assert len(mine.markups()) == 1 and mine.modified
+
+    win.doc.add_rect(0, fitz.Rect(300, 300, 400, 400)); win._after_change()
+    assert win.tabs.tabText(1) == "*a.pdf (on disk)"
+    shown = {}
+    marked = str(tmp_path / "their version marked.pdf")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName",
+                        staticmethod(lambda p, t, start, *a, **k: (shown.update(start=start) or marked, "")))
+    win.save()                                      # asks for a name: neither version is overwritten silently
+    assert shown["start"] == pdf and Path(pdf).read_bytes() == theirs
+    assert len(Document(marked).markups()) == 1
+    assert win.tabs.tabText(1) == "their version marked.pdf"
