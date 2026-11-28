@@ -97,7 +97,7 @@ def convert(src: str, dst: str, level: str = "2b", check: bool = True, timeout: 
         with open(ps, "w", encoding="ascii") as f:
             f.write(_def_ps())
         out = os.path.join(tmp, "out.pdf")
-        cmd = [gs, "-q", "-dBATCH", "-dNOPAUSE", "-dNOOUTERSAVE", "-sDEVICE=pdfwrite", f"-dPDFA={LEVELS[level]}",
+        cmd = [gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dNOOUTERSAVE", "-sDEVICE=pdfwrite", f"-dPDFA={LEVELS[level]}",
                "-dPDFACompatibilityPolicy=1", "-sColorConversionStrategy=RGB", "-sProcessColorModel=DeviceRGB",
                "-dEmbedAllFonts=true", f"-sOutputFile={out}", ps, src]
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
