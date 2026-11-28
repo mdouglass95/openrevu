@@ -1080,6 +1080,15 @@ def test_auto_hyperlinks_skips_a_word_that_a_link_to_that_sheet_already_covers(t
     assert len(d.links(0)) == 1
 
 
+def test_links_closes_the_stale_copy_when_it_makes_a_new_one(tmp_path):
+    d = Document(sheets_pdf(tmp_path / "set.pdf"))
+    d.links(0)
+    stale = d._link_doc                      # the serialized copy links() keeps; a second full copy doubles memory
+    d.add_link_goto(0, fitz.Rect(10, 10, 60, 30), 1)
+    assert [l["page"] for l in d.links(0)] == [1]
+    assert stale.is_closed and not d._link_doc.is_closed
+
+
 def test_cli_sheets(tmp_path):
     from openrevu.cli import main
     out = str(tmp_path / "o.pdf")
