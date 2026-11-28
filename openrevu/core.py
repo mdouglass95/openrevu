@@ -181,8 +181,9 @@ def _same_scale(a: Scale, b: Scale) -> bool:
 
 
 def _same_viewport(a, b) -> bool:
-    """True if two (bbox, (unit, factor), default) viewports are the same, within the precision of a PDF."""
-    (ra, (ua, fa), da), (rb, (ub, fb), db) = a, b
+    """True if two (bbox, (unit, factor), default, named) viewports are the same, within the precision of a PDF.
+    named is not compared, so a /VP from another program whose detail viewports have no /Name is not rewritten."""
+    (ra, (ua, fa), da, _), (rb, (ub, fb), db, _) = a, b
     return ua == ub and math.isclose(fa, fb, rel_tol=_PDF_TOL) and da == db and _same_rect(ra, rb, tol=0.01)
 
 
@@ -193,7 +194,7 @@ def _same_viewports(a, b) -> bool:
 def _fingerprint(vps) -> str:
     """The fingerprint of a page's /VP viewports that settings saved before OpenRevu wrote /VP kept (see
     Document._import_legacy_viewports)."""
-    return hashlib.sha1(repr([(b, m) for b, m, _ in vps]).encode()).hexdigest()[:16]
+    return hashlib.sha1(repr([(b, m) for b, m, *_ in vps]).encode()).hexdigest()[:16]
 
 
 def _xget(doc, xref, key):
@@ -874,13 +875,14 @@ class Document(SheetOps, PageOps):
         /VP viewports `vps` of one page."""
         page_scale, marked, rects = None, False, []
         page = self._page(pno)
-        for bbox, m, default in vps:
+        for bbox, m, default, named in vps:
             sc = _pdf_scale(m)
             if sc is None:
                 continue
             r = self._visual_rect(pno, bbox)
-            # Revu marks the page scale with a viewport the size of the visual page at the origin
-            if r.contains(page.rect) or _same_rect(bbox, page.rect):
+            # Revu marks the page scale with an unnamed viewport the size of the visual page at the origin, and names
+            # its detail viewports. Other programs may name neither, so an unnamed one over the whole page is the scale.
+            if not named and (r.contains(page.rect) or _same_rect(bbox, page.rect)):
                 if page_scale is None:
                     page_scale, marked = sc, default
             else:
@@ -910,8 +912,8 @@ class Document(SheetOps, PageOps):
         sc, default = self.page_scales.get(pno), False
         if sc is None and self.default_scale != Scale():
             sc, default = self.default_scale, True
-        page = (fitz.Rect(self._page(pno).rect), (sc.unit, sc.unit_per_pt), default) if sc else None
-        return page, [(r, (vs.unit, vs.unit_per_pt), False) for r, vs in rects]
+        page = (fitz.Rect(self._page(pno).rect), (sc.unit, sc.unit_per_pt), default, False) if sc else None
+        return page, [(r, (vs.unit, vs.unit_per_pt), False, True) for r, vs in rects]
 
     def _rects_by_page(self) -> dict:
         out: dict = {}
