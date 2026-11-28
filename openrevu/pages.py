@@ -5,10 +5,29 @@ import datetime
 import os
 import secrets
 import shutil
+from dataclasses import dataclass, field
 
 import pymupdf as fitz  # PyMuPDF
 
 from ._util import mutates
+
+
+@dataclass
+class RedactionResult:
+    """What apply_redactions did: how many marks it applied, and the marked search terms it still finds."""
+    applied: int
+    remaining: list = field(default_factory=list)     # (page index, term) for each term still found on a page
+
+    def summary(self) -> str:
+        text = f"{self.applied} redaction(s) applied."
+        for term in dict.fromkeys(t for _, t in self.remaining):
+            pages = [p + 1 for p, t in self.remaining if t == term]
+            text += f" Warning: \"{term}\" is still found on {'page' if len(pages) == 1 else 'pages'} {', '.join(map(str, pages))}."
+        return text
+
+
+def _annot_mentions(a, needle):
+    return needle in (a.info.get("content", "") + a.info.get("subject", "")).lower()
 
 
 class PageOps:
@@ -306,17 +325,19 @@ class PageOps:
             n += 1
         needle = text.lower()
         for pg in self.doc:
-            hits = [a.rect for a in pg.annots() or []
-                    if a.type[1] != "Redact" and needle in (a.info.get("content", "") + a.info.get("subject", "")).lower()]
+            hits = [a.rect for a in pg.annots() or [] if a.type[1] != "Redact" and _annot_mentions(a, needle)]
             for r in hits:
                 pg.add_redact_annot(r, fill=fill)
                 n += 1
+        self._redaction_terms.append(text)
         return n
 
     @mutates
     def apply_redactions(self):
         """Permanently remove content under marked areas: page text, images, line art, and any annotation
-        (notes, comments, stamps...) overlapping a mark."""
+        (notes, comments, stamps...) overlapping a mark. Then search again for every term marked with
+        mark_redaction_text in this session (page text and annotation comments) and report each page that still
+        has one. Areas marked by hand have no term, so they are not checked. Returns a RedactionResult."""
         n = 0
         for pg in self.doc:
             marks = [a for a in pg.annots() or [] if a.type[1] == "Redact"]
@@ -329,7 +350,14 @@ class PageOps:
             pg.apply_redactions(images=fitz.PDF_REDACT_IMAGE_PIXELS, graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
             n += len(marks)
         self._invalidate_pages()
-        return n
+        terms, self._redaction_terms = list(dict.fromkeys(self._redaction_terms)), []
+        remaining = []
+        for term in terms:
+            needle = term.lower()
+            pages = {p for p, _ in self.search(term)}
+            pages |= {p for p, pg in enumerate(self.doc) if any(_annot_mentions(a, needle) for a in pg.annots() or [])}
+            remaining += [(p, term) for p in sorted(pages)]
+        return RedactionResult(n, remaining)
 
     @mutates
     def flatten(self, annots=True, widgets=True):

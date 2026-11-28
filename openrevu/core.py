@@ -621,6 +621,7 @@ class Document(SheetOps, PageOps):
         self._pcache: dict[int, fitz.Page] = {}
         self.revision = 0            # counts changes, so caches know when to rebuild
         self._link_doc, self._link_rev = None, -1
+        self._redaction_terms: list[str] = []   # terms given to mark_redaction_text, checked again by apply_redactions
         self.viewports: list = []
         self.unit_style, self.fraction = "decimal", 16
         self.columns: list = []   # custom Markups List columns: {"name", "type", "choices"}

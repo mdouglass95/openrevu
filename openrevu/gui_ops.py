@@ -184,8 +184,11 @@ class DocumentOps:
     def apply_redactions(self):
         if self._need_doc():
             if W.QMessageBox.question(self, "Apply redactions", "Permanently remove content under all redaction marks?") == W.QMessageBox.Yes:
-                n = self._run(self.doc.apply_redactions, structural=True)
-                self.statusBar().showMessage(f"{n or 0} redaction(s) applied")
+                result = self._run(self.doc.apply_redactions, structural=True)
+                if result and result.remaining:       # content that should be gone is still there: do not hide it in the status bar
+                    W.QMessageBox.warning(self, "Apply redactions", result.summary())
+                else:
+                    self.statusBar().showMessage(result.summary() if result else "0 redaction(s) applied.")
 
     def redact_text(self):
         if self._need_doc():

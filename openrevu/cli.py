@@ -72,7 +72,11 @@ def main(argv=None) -> int:
         elif a.cmd == "optimize":
             print("%d -> %d bytes" % d.optimize(a.output))
         elif a.cmd == "redact":
-            n = d.mark_redaction_text(a.text); d.apply_redactions(); d.save(a.output); print(f"{n} redactions")
+            d.mark_redaction_text(a.text); result = d.apply_redactions(); d.save(a.output)
+            if result.remaining:
+                print(f"error: {result.summary()} {a.output} was written anyway.", file=sys.stderr)
+                return 1
+            print(result.summary())
         elif a.cmd == "ocr":
             print(f"{d.ocr(a.lang)} pages OCRed"); d.save(a.output)
         elif a.cmd == "encrypt":
