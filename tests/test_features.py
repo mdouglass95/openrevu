@@ -529,10 +529,28 @@ def test_redaction_removes_text_permanently(pdf, tmp_path):
     assert d.mark_redaction_text("SECRET") == 3
     d.mark_redaction(0, fitz.Rect(0, 0, 10, 10))
     assert "SECRET" in d.page_text(0)  # still there until applied
-    assert d.apply_redactions() == 4
+    assert d.apply_redactions().applied == 4
     out = str(tmp_path / "r.pdf"); d.save(out)
     assert all("SECRET" not in fitz.open(out)[i].get_text() for i in range(3))
     assert "Plan sheet 1" in fitz.open(out)[0].get_text()
+
+
+def test_apply_redactions_reports_nothing_left_when_every_match_was_removed(pdf):
+    d = Document(pdf)
+    d.mark_redaction_text("SECRET")
+    result = d.apply_redactions()
+    assert result.applied == 3 and result.remaining == []
+    assert result.summary() == "3 redaction(s) applied."
+
+
+def test_apply_redactions_reports_a_marked_term_that_is_still_in_the_document(pdf):
+    d = Document(pdf)
+    d.mark_redaction_text("SECRET")
+    d.bates(prefix="SECRET-", pages=[2])            # text added after marking is not under any mark
+    result = d.apply_redactions()
+    assert result.remaining == [(2, "SECRET")]
+    assert "SECRET" in result.summary() and "page 3" in result.summary()
+    assert d.apply_redactions().remaining == []     # the terms are checked once; a second apply has nothing to check
 
 
 def test_flatten(pdf, tmp_path):
@@ -1112,6 +1130,23 @@ def test_links_closes_the_stale_copy_when_it_makes_a_new_one(tmp_path):
     d.add_link_goto(0, fitz.Rect(10, 10, 60, 30), 1)
     assert [l["page"] for l in d.links(0)] == [1]
     assert stale.is_closed and not d._link_doc.is_closed
+
+
+def test_cli_redact_fails_loudly_when_a_term_is_left(pdf, tmp_path, monkeypatch, capsys):
+    from openrevu.cli import main
+    from openrevu.core import Document
+    real_mark = Document.mark_redaction_text
+
+    def mark_then_add_text(self, text, **kw):
+        n = real_mark(self, text, **kw)
+        self.bates(prefix="SECRET-", pages=[0])     # text that no mark covers
+        return n
+    monkeypatch.setattr(Document, "mark_redaction_text", mark_then_add_text)
+    out = str(tmp_path / "r.pdf")
+    assert main(["redact", pdf, out, "--text", "SECRET"]) == 1
+    err = capsys.readouterr().err
+    assert "SECRET" in err and "page 1" in err
+    assert os.path.exists(out)                      # the file is still written, so the caller can look at it
 
 
 def test_cli_sheets(tmp_path):

@@ -996,3 +996,22 @@ def test_opening_a_file_by_another_spelling_of_its_path_reuses_its_tab(win, tmp_
     before = win.tabs.count()
     win.open(str(tmp_path / "sub" / ".." / "a.pdf"))
     assert win.tabs.count() == before
+
+
+def test_apply_redactions_warns_when_a_marked_term_is_still_there(win, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getText", staticmethod(lambda *a, **k: ("hello", True)))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", staticmethod(lambda *a, **k: QtWidgets.QMessageBox.Yes))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", staticmethod(lambda parent, title, text: shown.append(text)))
+    win.redact_text()
+    win.doc.bates(prefix="hello-", pages=[1])
+    win.apply_redactions()
+    assert len(shown) == 1 and "3 redaction(s) applied" in shown[0] and "hello" in shown[0] and "page 2" in shown[0]
+
+
+def test_apply_redactions_only_uses_the_status_bar_when_nothing_is_left(win, monkeypatch):
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getText", staticmethod(lambda *a, **k: ("hello", True)))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", staticmethod(lambda *a, **k: QtWidgets.QMessageBox.Yes))
+    win.redact_text()
+    win.apply_redactions()
+    assert win.statusBar().currentMessage() == "3 redaction(s) applied."
