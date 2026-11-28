@@ -282,6 +282,36 @@ def test_a_crop_that_cuts_a_viewport_off_the_page_keeps_the_whole_viewport(tmp_p
     assert _visual_viewports(doc) == [(0, [100, 100, 300, 300])]
 
 
+def test_a_viewport_over_the_whole_page_survives_undo_and_redo(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    doc.add_viewport(0, (0, 0, 612, 792), DETAIL)
+    doc.add_rect(0, (100, 100, 200, 200))
+    doc.undo()
+    assert _visual_viewports(doc) == [(0, [0, 0, 612, 792])]
+    doc.redo()
+    assert _visual_viewports(doc) == [(0, [0, 0, 612, 792])]
+    assert doc.scale_for(0).unit_per_pt == pytest.approx(Scale.from_ratio(0.25, 1, "ft").unit_per_pt)
+
+
+def test_a_viewport_over_the_whole_page_does_not_become_its_page_scale(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.add_viewport(0, (0, 0, 612, 792), DETAIL)
+    again = Document(str(_saved(doc, tmp_path)))
+    assert _visual_viewports(again) == [(0, [0, 0, 612, 792])]
+    assert 0 not in again.page_scales
+
+
+def test_cropping_a_page_to_inside_a_viewport_keeps_the_viewport(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    doc.add_viewport(0, (100, 100, 300, 300), DETAIL)
+    doc.crop_page(0, (150, 150, 250, 250))                        # the viewport now covers the whole page
+    again = Document(str(_saved(doc, tmp_path)))
+    assert _visual_viewports(again) == [(0, [-50, -50, 150, 150])]
+    assert again.scale_for(0).unit_per_pt == pytest.approx(Scale.from_ratio(0.25, 1, "ft").unit_per_pt)
+
+
 def test_a_slip_sheeted_page_keeps_its_page_scale(tmp_path):
     doc = Document(str(_two_pages(tmp_path)))
     doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
