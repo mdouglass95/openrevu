@@ -275,3 +275,26 @@ def test_openrevu_file_saved_by_revu_keeps_its_scales_and_values():
         assert ours[subject] == pytest.approx(value, rel=1e-3), subject
     doc.set_scale(Scale.from_ratio(1, 10, "ft"))                  # Revu kept /OR_Default: pages 1 and 3 follow it
     assert [round(doc.scale_for(p).unit_per_pt * 72, 6) for p in range(3)] == [10, 4, 10]
+
+
+def _labels(doc: fitz.Document, pno=0) -> dict:
+    """{xref: text} of the measurement labels drawn on a page."""
+    return {a.xref: a.info["content"] for a in doc[pno].annots() if a.info["subject"] == "Label"}
+
+
+def test_label_shows_the_value_revu_measured_again(tmp_path):
+    with fitz.open(ROUND_TRIP) as f:
+        before = _labels(f)
+    assert sorted(before.values()) == ["10.00 ft", "24.00 ft", "32.00 ft", "384.00 ft²", "80.00 ft"]
+    doc = Document(str(ROUND_TRIP))
+    after = _labels(doc.doc)
+    # VL1 is 8 ft since Revu measured it again (see above): only its label is redrawn
+    assert sorted(after.values()) == ["24.00 ft", "32.00 ft", "384.00 ft²", "8.00 ft", "80.00 ft"]
+    assert {x: t for x, t in after.items() if t != "8.00 ft"} == {x: t for x, t in before.items() if t != "10.00 ft"}
+    assert not doc.modified and doc.undo_steps == 0               # opening the file is not an edit
+    with fitz.open(_saved(doc, tmp_path)) as f:
+        saved = _labels(f)
+    assert sorted(saved.values()) == sorted(after.values())
+    again = Document(str(tmp_path / "out.pdf"))                  # the saved file holds the new value: nothing to redraw
+    assert _labels(again.doc) == saved
+    assert [m.measurement() for m in again.markups()] == [m.measurement() for m in doc.markups()]
