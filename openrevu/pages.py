@@ -501,15 +501,19 @@ class PageOps:
 
     @mutates
     def auto_hyperlinks(self, pattern=None, corner=None):
-        """Turn every whole-word mention of another sheet's number (e.g. 'see A-102') into a link to that sheet."""
+        """Turn every whole-word mention of another sheet's number (e.g. 'see A-102') into a link to that sheet.
+        A word that already has a link to that sheet is skipped, so running it twice adds nothing."""
         sheets = {num: i for i, num in self.sheet_index(pattern, corner) if num}
+        with fitz.open("pdf", self.doc.tobytes()) as snap:   # get_links() on the live pages lags behind insert_link
+            covered = [[(l["from"], l["page"]) for l in pg.get_links() if l["kind"] == fitz.LINK_GOTO] for pg in snap]
         made = 0
         for i in range(len(self.doc)):
             pg = self._page(i)
             for x0, y0, x1, y1, word, *_ in pg.get_text("words"):
                 num = word.strip(".,;:()[]")
                 target = sheets.get(num)
-                if target is not None and target != i:
+                middle = fitz.Point((x0 + x1) / 2, (y0 + y1) / 2)
+                if target is not None and target != i and not any(r.contains(middle) and t == target for r, t in covered[i]):
                     pg.insert_link({"kind": fitz.LINK_GOTO, "from": fitz.Rect(x0, y0, x1, y1), "page": target})
                     made += 1
         return made
