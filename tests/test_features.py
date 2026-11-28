@@ -581,6 +581,13 @@ def test_optimize_measures_a_modified_document_not_its_file(pdf, tmp_path):
     assert before < os.path.getsize(pdf)       # the edit is in `before`; the file on disk does not have it
 
 
+def test_optimize_still_works_when_the_opened_file_was_deleted(pdf, tmp_path):
+    d = Document(pdf)
+    os.remove(pdf)
+    before, after = d.optimize(str(tmp_path / "opt.pdf"))
+    assert before > 0 and after > 0
+
+
 def test_forms_and_layers(tmp_path):
     d = fitz.open(); p = d.new_page()
     w = fitz.Widget(); w.field_name = "name"; w.field_type = fitz.PDF_WIDGET_TYPE_TEXT
