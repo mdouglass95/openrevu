@@ -181,6 +181,18 @@ def test_measurement_label_moves_and_deletes_with_parent(pdf):
     assert d.markups(include_children=True) == []
 
 
+def test_measurement_label_stays_with_its_parent_after_a_save_that_renumbers_objects(pdf, tmp_path):
+    d = Document(pdf)
+    for i in range(3):                      # deleted markups leave free objects, which a save then removes
+        d.add_rect(0, fitz.Rect(50 + i, 50, 150, 100))
+    for m in d.markups():
+        d.delete(m)
+    d.add_length(0, [(0, 100), (100, 100)])
+    d.save(str(tmp_path / "out.pdf"))
+    d = Document(str(tmp_path / "out.pdf"))
+    d.delete(d.markups()[0])
+    assert d.markups(include_children=True) == []
+
 def test_hit_testing_and_copy_paste(pdf):
     d = Document(pdf)
     d.add_rect(0, fitz.Rect(50, 50, 150, 100))
