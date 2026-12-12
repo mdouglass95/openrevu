@@ -32,7 +32,8 @@ def string_literals(path):
                 yield tok.start[0], tok.string
 
 
-@pytest.mark.parametrize("path", sorted(p for p in SRC.glob("*.py") if p.name != "theme.py"), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(p for p in SRC.rglob("*.py") if p.name != "theme.py"),
+                         ids=lambda p: p.relative_to(SRC).as_posix())
 def test_no_module_but_theme_holds_a_hex_colour_or_font_size(path):
     """New colours go through openrevu/theme.py, so both themes and a theme switch keep working."""
     bad = [(n, s) for n, s in string_literals(path) if HEX.search(s) or "font-size" in s]
@@ -58,6 +59,13 @@ def test_apply_sets_palette_font_and_stylesheet_from_the_tokens(app):
     assert app.font().pointSizeF() == theme.FONT_PT
     assert theme.LIGHT.border in app.styleSheet() and theme.DARK.border not in app.styleSheet()
     assert theme.current() is theme.LIGHT
+
+
+def test_the_active_theme_is_the_application_property(app):
+    theme.apply(app, "light")
+    assert app.property("openrevu-theme") == "light" and theme.current() is theme.LIGHT
+    app.setProperty("openrevu-theme", "dark")
+    assert theme.current() is theme.DARK
 
 
 def test_apply_an_unknown_name_falls_back_to_the_default(app):

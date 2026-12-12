@@ -131,7 +131,7 @@ class Session:
         self.settle()
 
     def tool(self, name: str):
-        """Pick a tool from the toolbar (names as in openrevu/gui.py TOOL_GROUPS: Select, Pan, Rectangle, Length, ...)."""
+        """Pick a tool from the toolbar (names as in openrevu/gui/tools.py TOOL_GROUPS: Select, Pan, Rectangle, Length, ...)."""
         act = self.w.tool_actions.get(name)
         if act is None:
             raise JourneyFailed(f"no tool {name!r}; tools are {sorted(self.w.tool_actions)}")

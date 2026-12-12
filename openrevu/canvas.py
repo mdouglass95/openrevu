@@ -83,6 +83,11 @@ class Canvas(W.QGraphicsView):
     def apply_theme(self):
         self.setBackgroundBrush(QtGui.QColor(theme.current().canvas))
 
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QtCore.QEvent.StyleChange:      # app.setStyleSheet sends this to every widget on a theme switch
+            self.apply_theme()
+
     def set_tool(self, name: str):
         self.tool = name
         self._reset()

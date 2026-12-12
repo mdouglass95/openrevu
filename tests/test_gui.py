@@ -13,22 +13,6 @@ from openrevu.core import Document
 from openrevu.gui import Main, parse_pages
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-@pytest.fixture
-def win(app, tmp_path):
-    d = fitz.open()
-    for i in range(3):
-        p = d.new_page(); p.insert_text((72, 100), f"Sheet {i + 1} hello")
-    path = tmp_path / "a.pdf"; d.save(path)
-    w = Main(str(path)); w.show(); w.resize(1300, 900)
-    app.processEvents()
-    return w
-
-
 def vp_pos(w, pno, x, y):
     """viewport position for a PDF point on page pno"""
     cv = w.cv
@@ -488,13 +472,12 @@ def test_header_menu_lists_add_and_remove(win):
     w = win
     w.doc.add_column("Cost", "number"); w._after_change()
     called = {}
-    import openrevu.gui as G
-    orig = G.W.QMenu.exec_
-    G.W.QMenu.exec_ = lambda self, *a: called.update(actions=[x.text() for x in self.actions()]) or None
+    orig = QtWidgets.QMenu.exec_
+    QtWidgets.QMenu.exec_ = lambda self, *a: called.update(actions=[x.text() for x in self.actions()]) or None
     try:
         w._header_menu(QtCore.QPoint(5, 5))
     finally:
-        G.W.QMenu.exec_ = orig
+        QtWidgets.QMenu.exec_ = orig
     assert called["actions"] == ["Add column…", "Remove column"]
 
 
@@ -1013,12 +996,6 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
 
 # ---------- look: theme tokens, compact density (issue #96) ----------
 
-@pytest.fixture
-def default_theme_after(app):
-    yield
-    theme.apply(app, theme.DEFAULT)
-
-
 def test_tool_group_buttons_are_icon_only_and_narrow(win):
     assert win.group_buttons
     for title, btn in win.group_buttons.items():
@@ -1055,4 +1032,21 @@ def test_view_menu_theme_action_switches_the_window_live(win, app, default_theme
     app.processEvents()
     assert win.palette().window().color().name() == theme.LIGHT.window
     assert win.cv.backgroundBrush().color().name() == theme.LIGHT.canvas
-    assert win.btn_stroke.styleSheet().count(theme.LIGHT.border) == 1      # the swatch border follows the theme
+    assert win.btn_stroke.grab().toImage().pixelColor(0, 10).name() == theme.LIGHT.border     # the swatch border follows the theme
+
+
+def test_theme_switch_reaches_every_open_canvas(win, app, tmp_path, default_theme_after):
+    second = tmp_path / "b.pdf"
+    d = fitz.open(); d.new_page(); d.save(second)
+    win.open(str(second))
+    assert len(list(win._canvases())) == 2
+    theme.apply(app, "light")                  # the application alone: no per-widget repaint list is involved
+    app.processEvents()
+    assert [cv.backgroundBrush().color().name() for cv in win._canvases()] == [theme.LIGHT.canvas] * 2
+
+
+def test_canvases_lists_only_document_tabs_in_order(win, tmp_path):
+    second = tmp_path / "b.pdf"
+    d = fitz.open(); d.new_page(); d.save(second)
+    win.open(str(second))
+    assert [cv.doc.path for cv in win._canvases()] == [str(tmp_path / "a.pdf"), str(second)]

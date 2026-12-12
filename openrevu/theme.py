@@ -44,12 +44,13 @@ LIGHT = Tokens(name="light", window="#eceef1", panel="#ffffff", raised="#e0e4e9"
                text="#1f2328", muted="#646b73", accent="#1f6fc5", accent_muted="#cfe0f5", on_accent="#ffffff",
                warning="#b35900", canvas="#8c9096")
 THEMES = {t.name: t for t in (DARK, LIGHT)}
-_current = DARK
 _assets: dict[str, Path] = {}      # theme name -> folder with the arrow and close glyphs the stylesheet points at
 
 
 def current() -> Tokens:
-    return _current
+    """The active theme. The application property is the one record of it, so icons, canvases and stylesheet agree."""
+    app = QtCore.QCoreApplication.instance()
+    return THEMES.get(app.property("openrevu-theme") if app else None, THEMES[DEFAULT])
 
 
 def _qcolor(c: str) -> QtGui.QColor:
@@ -127,6 +128,7 @@ QToolButton:hover { background: $raised; }
 QToolButton:pressed, QToolButton:checked { background: $accent_muted; }
 QToolButton:checked:hover { background: $accent_muted; }
 QToolButton[popupMode="1"] { padding-right: 12px; }
+QToolButton#swatch { background: $panel; border: 1px solid $border; }
 QToolButton::menu-button { border: 0; width: 12px; background: transparent; }
 QToolButton::menu-arrow { image: url($assets/down.png); width: 8px; height: 8px; }
 QToolButton::menu-indicator { image: url($assets/down.png); width: 8px; height: 8px; subcontrol-position: right center; }
@@ -308,7 +310,6 @@ _app_filter: _AppFilter | None = None
 
 def apply(app: W.QApplication, name: str = DEFAULT) -> Tokens:
     """Make `name` the look of the whole application. Calling it again with the same name does nothing."""
-    global _current
     t = THEMES.get(name, THEMES[DEFAULT])
     if not app.property("openrevu-style"):        # app.style() is a stylesheet wrapper once one is set
         global _style, _app_filter
@@ -318,13 +319,12 @@ def apply(app: W.QApplication, name: str = DEFAULT) -> Tokens:
         app.installEventFilter(_app_filter)
         platform_defaults(app)
         app.setProperty("openrevu-style", True)
-    if t is _current and app.property("openrevu-theme") == t.name:
+    if app.property("openrevu-theme") == t.name:
         return t
-    _current = t
+    app.setProperty("openrevu-theme", t.name)     # first: widgets read current() when the changes below reach them
     font = QtGui.QFont(app.font())
     font.setPointSizeF(FONT_PT)
     app.setFont(font)
     app.setPalette(palette(t))
     app.setStyleSheet(stylesheet(t))
-    app.setProperty("openrevu-theme", t.name)
     return t

@@ -29,3 +29,10 @@ def test_readme_screenshots_do_not_carry_the_local_login_name():
            "QT_QPA_PLATFORM": "offscreen"}
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "Reviewer"
+
+
+def test_every_package_under_openrevu_is_listed_for_setuptools():
+    """A subpackage missing from [tool.setuptools] packages is left out of the wheel: the installed app would not start."""
+    meta = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    on_disk = {".".join(d.relative_to(ROOT).parts) for d in (ROOT / "openrevu").rglob("*") if (d / "__init__.py").is_file()}
+    assert set(meta["tool"]["setuptools"]["packages"]) == {"openrevu"} | on_disk
