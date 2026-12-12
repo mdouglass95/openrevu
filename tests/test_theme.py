@@ -60,6 +60,13 @@ def test_apply_sets_palette_font_and_stylesheet_from_the_tokens(app):
     assert theme.current() is theme.LIGHT
 
 
+def test_the_active_theme_is_the_application_property(app):
+    theme.apply(app, "light")
+    assert app.property("openrevu-theme") == "light" and theme.current() is theme.LIGHT
+    app.setProperty("openrevu-theme", "dark")
+    assert theme.current() is theme.DARK
+
+
 def test_apply_an_unknown_name_falls_back_to_the_default(app):
     assert theme.apply(app, "solarized") is theme.DARK
 

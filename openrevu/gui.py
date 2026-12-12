@@ -169,7 +169,6 @@ class Main(DocumentOps, W.QMainWindow):
         self.setWindowTitle("OpenRevu")
         self.resize(1480, 920)
         self.prefs = prefs or Prefs()
-        self._themed: list = []         # repaints what a theme switch cannot reach through the stylesheet
         theme.apply(W.QApplication.instance(), self.prefs.get("theme", theme.DEFAULT))
         self.clipboard: dict | None = None
         self.chest = ToolChest()
@@ -222,6 +221,13 @@ class Main(DocumentOps, W.QMainWindow):
     def doc(self) -> Document | None:
         return self.cv.doc if self.cv else None
 
+    def _canvases(self):
+        """Every open document's canvas, in tab order."""
+        for i in range(self.tabs.count()):
+            w = self.tabs.widget(i)
+            if isinstance(w, Canvas):
+                yield w
+
     def autosave_now(self) -> int:
         """Snapshot every document with unsaved changes and queue the snapshot for writing on a background thread.
         Only one snapshot is held at a time: while one is written, the next document waits for that write to end.
@@ -232,10 +238,7 @@ class Main(DocumentOps, W.QMainWindow):
                 self._autosave_retry.start(AUTOSAVE_RETRY_MS)
             return 0
         n = 0
-        for i in range(self.tabs.count()):
-            cv = self.tabs.widget(i)
-            if not isinstance(cv, Canvas):
-                continue
+        for cv in self._canvases():
             d = cv.doc
             rid, rev = d.recovery_id, d.revision
             if not d.modified or self._autosave_rev.get(rid) == rev or rid in self._autosave_busy:
@@ -245,7 +248,7 @@ class Main(DocumentOps, W.QMainWindow):
                 break
             try:
                 # a recovered document has no path of its own yet: its snapshot names the file it was recovered from
-                fut = recovery.write_later(rid, d._snapshot(), d.path or d.suggested_path, self.tabs.tabText(i).lstrip("*"),
+                fut = recovery.write_later(rid, d._snapshot(), d.path or d.suggested_path, self.tabs.tabText(self.tabs.indexOf(cv)).lstrip("*"),
                                            bool(d._password), d._disk)
             except Exception as e:   # autosave runs every minute: no failure may open a dialog each time
                 self._autosave_failed(e)
@@ -282,7 +285,7 @@ class Main(DocumentOps, W.QMainWindow):
 
     def offer_recovery(self) -> int:
         """After a crash: offer to restore the documents that had unsaved changes. Returns how many were restored."""
-        own = {self.tabs.widget(i).doc.recovery_id for i in range(self.tabs.count()) if isinstance(self.tabs.widget(i), Canvas)}
+        own = {cv.doc.recovery_id for cv in self._canvases()}
         found = recovery.entries(own)
         if not found:
             return 0
@@ -383,16 +386,10 @@ class Main(DocumentOps, W.QMainWindow):
 
     def _add_panel(self, tabs, widget, name, icon_name):
         """Icon-only tab. The name is kept in the tab data and the tooltip."""
-        i = tabs.addTab(widget, QtGui.QIcon(), "")
+        # Qt turns the contents of a west-side tab 90 degrees counter-clockwise; turn the icon back so it reads upright
+        i = tabs.addTab(widget, tool_icon(icon_name, rotate=90), "")
         tabs.setTabToolTip(i, name)
         tabs.tabBar().setTabData(i, name)
-
-        def paint_icon():
-            # Qt turns the contents of a west-side tab 90 degrees counter-clockwise; turn the icon back so it reads upright
-            pm = tool_icon(icon_name).pixmap(22, 22).transformed(QtGui.QTransform().rotate(90), QtCore.Qt.SmoothTransformation)
-            tabs.setTabIcon(i, QtGui.QIcon(pm))
-        self._themed.append(paint_icon)
-        paint_icon()
         return i
 
     @staticmethod
@@ -602,13 +599,6 @@ class Main(DocumentOps, W.QMainWindow):
         t = theme.apply(W.QApplication.instance(), name)
         self.prefs.set("theme", t.name)
         self.theme_actions[t.name].setChecked(True)
-        for repaint in self._themed:
-            repaint()
-        for btn in (self.btn_stroke, self.btn_fill):
-            self._paint_swatch(btn, btn.rgb)
-        for i in range(self.tabs.count()):
-            if isinstance(self.tabs.widget(i), Canvas):
-                self.tabs.widget(i).apply_theme()
 
     def show_panel(self, name: str):
         """Bring a panel to the front: Thumbnails, Bookmarks, Search, Layers, Properties, Tool Chest, Measurements."""
@@ -836,14 +826,14 @@ class Main(DocumentOps, W.QMainWindow):
         self.props_bar = pt
         pt.setObjectName("PropertiesBar")
         pt.setMovable(False)
-        pt.addWidget(self._icon_label("line-colour", "Line colour"))
-        self.btn_stroke = W.QToolButton()
+        self._icon_label(pt, "line-colour", "Line colour")
+        self.btn_stroke = W.QToolButton(objectName="swatch")
         self.btn_stroke.setFixedSize(34, 22)
         self.btn_stroke.setToolTip("Line colour (applies to the selected markup, or to new markups)")
         self.btn_stroke.clicked.connect(self.pick_stroke)
         pt.addWidget(self.btn_stroke)
-        pt.addWidget(self._icon_label("fill-colour", "Fill colour"))
-        self.btn_fill = W.QToolButton()
+        self._icon_label(pt, "fill-colour", "Fill colour")
+        self.btn_fill = W.QToolButton(objectName="swatch")
         self.btn_fill.setFixedSize(34, 22)
         self.btn_fill.setPopupMode(W.QToolButton.InstantPopup)
         fm = W.QMenu(self.btn_fill)
@@ -882,24 +872,24 @@ class Main(DocumentOps, W.QMainWindow):
         self._paint_swatch(self.btn_fill, None)
         self._show_tool_options("Select")
 
-    def _icon_label(self, icon_name, tip):
-        lbl = W.QLabel()
-        self._themed.append(lambda: lbl.setPixmap(tool_icon(icon_name).pixmap(18, 18)))
-        self._themed[-1]()
+    def _icon_label(self, bar, icon_name, tip):
+        """A theme-coloured glyph in front of a control on `bar`."""
+        lbl = W.QToolButton(autoRaise=True)
+        lbl.setIcon(tool_icon(icon_name))
+        lbl.setFocusPolicy(QtCore.Qt.NoFocus)
         lbl.setToolTip(tip)
-        lbl.setContentsMargins(6, 0, 2, 0)
+        bar.addWidget(lbl)
         return lbl
 
     @staticmethod
     def _paint_swatch(btn, rgb):
-        btn.rgb = rgb      # kept so a theme switch can paint the border again
+        """Fill a swatch with a markup colour. The border and the empty look come from the theme (QToolButton#swatch)."""
         if rgb is None:
-            btn.setStyleSheet(f"background: {theme.current().panel}; border: 1px solid {theme.current().border}; background-image: none;")
+            btn.setStyleSheet("")
             btn.setText("∅")
         else:
             btn.setText("")
-            btn.setStyleSheet("background-color: rgb(%d,%d,%d); border: 1px solid %s;"
-                              % (*(int(v * 255) for v in rgb), theme.current().border))
+            btn.setStyleSheet("background-color: rgb(%d,%d,%d);" % tuple(int(v * 255) for v in rgb))
 
     def _show_tool_options(self, tool: str):
         for key, acts in self.opt_widgets.items():
@@ -907,10 +897,8 @@ class Main(DocumentOps, W.QMainWindow):
                 a.setVisible(key == tool)
 
     def _each_canvas(self, attr, value):
-        for i in range(self.tabs.count()):
-            w = self.tabs.widget(i)
-            if isinstance(w, Canvas):
-                setattr(w, attr, value)
+        for cv in self._canvases():
+            setattr(cv, attr, value)
 
     def _zoom_from_box(self):
         if not self.cv:
@@ -973,10 +961,9 @@ class Main(DocumentOps, W.QMainWindow):
             self.open(p)
 
     def open(self, path, password=None):
-        for i in range(self.tabs.count()):
-            w = self.tabs.widget(i)
-            if isinstance(w, Canvas) and w.doc.path == path:
-                self.tabs.setCurrentIndex(i)
+        for cv in self._canvases():
+            if cv.doc.path == path:
+                self.tabs.setCurrentWidget(cv)
                 return
         try:
             d = Document(path, password)
@@ -1239,10 +1226,8 @@ class Main(DocumentOps, W.QMainWindow):
         grp = self.tool_to_group.get(name)
         if grp:
             self.group_buttons[grp].setDefaultAction(self.tool_actions[name])
-        for i in range(self.tabs.count()):
-            w = self.tabs.widget(i)
-            if isinstance(w, Canvas):
-                w.set_tool(name)
+        for cv in self._canvases():
+            cv.set_tool(name)
         self._show_tool_options(name)
         if announce:  # a silent switch keeps the result message of the tool that just finished
             hint = TOOL_HINTS.get(name, "")

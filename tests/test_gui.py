@@ -1055,4 +1055,39 @@ def test_view_menu_theme_action_switches_the_window_live(win, app, default_theme
     app.processEvents()
     assert win.palette().window().color().name() == theme.LIGHT.window
     assert win.cv.backgroundBrush().color().name() == theme.LIGHT.canvas
-    assert win.btn_stroke.styleSheet().count(theme.LIGHT.border) == 1      # the swatch border follows the theme
+    assert win.btn_stroke.grab().toImage().pixelColor(0, 10).name() == theme.LIGHT.border     # the swatch border follows the theme
+
+
+def test_theme_switch_reaches_every_open_canvas_panel_tab_and_icon_label(win, app, tmp_path, default_theme_after):
+    second = tmp_path / "b.pdf"
+    d = fitz.open(); d.new_page(); d.save(second)
+    win.open(str(second))
+    assert len(list(win._canvases())) == 2
+    theme.apply(app, "light")                  # the application alone: no per-widget repaint list is involved
+    app.processEvents()
+    assert [cv.backgroundBrush().color().name() for cv in win._canvases()] == [theme.LIGHT.canvas] * 2
+
+    def ink(icon):
+        img = icon.pixmap(22, 22).toImage()
+        return {img.pixelColor(x, y).name() for x in range(img.width()) for y in range(img.height())
+                if img.pixelColor(x, y).alpha() == 255}
+
+    assert ink(win.left_tabs.tabIcon(0)) == {theme.LIGHT.text}
+    label = next(b for b in win.props_bar.findChildren(QtWidgets.QToolButton) if b.toolTip() == "Line colour")
+    assert ink(label.icon()) == {theme.LIGHT.text}
+
+
+def test_swatch_keeps_only_its_markup_colour_in_its_own_style(win):
+    win._paint_swatch(win.btn_stroke, (0.0, 0.0, 1.0))
+    assert win.btn_stroke.styleSheet().replace(" ", "") == "background-color:rgb(0,0,255);"
+    assert win.btn_stroke.grab().toImage().pixelColor(15, 10).name() == "#0000ff"
+    win._paint_swatch(win.btn_fill, None)
+    assert win.btn_fill.text() == "∅" and win.btn_fill.styleSheet() == ""
+    assert win.btn_fill.grab().toImage().pixelColor(15, 3).name() == theme.current().panel
+
+
+def test_canvases_lists_only_document_tabs_in_order(win, tmp_path):
+    second = tmp_path / "b.pdf"
+    d = fitz.open(); d.new_page(); d.save(second)
+    win.open(str(second))
+    assert [cv.doc.path for cv in win._canvases()] == [str(tmp_path / "a.pdf"), str(second)]
