@@ -412,7 +412,7 @@ class Markup:
 
     def _children(self):
         return [a for a in self._page.annots() or []
-                if _xget(self.d.doc, a.xref, PARENT_KEY) == str(self.xref)]
+                if _xget(self.d.doc, a.xref, PARENT_KEY) in (f"{self.xref} 0 R", str(self.xref))]
 
     def points(self):
         """Geometry in visual coordinates: list of points; for Ink, list of strokes."""
@@ -635,9 +635,32 @@ class Document(SheetOps, PageOps):
         self._merge = None               # (key, journal position, time) of the last step that a next one may join
         self.modified = False
         self.default_scale, self.page_scales = self._load_scales()
+        self._adopt_revu_values()
         # A full rewrite (all save() can do) invalidates digital signatures, so callers warn before saving over the
         # file. Set once at open: the signatures in the file on disk are what a save would break.
         self.signed = data is not None and self._has_signatures(data)
+
+    def _adopt_revu_values(self):
+        """Give each OpenRevu measurement that Revu measured again the value Revu computed (see Markup.measurement),
+        and redraw its label. Runs while opening, before the journal starts, so it is no edit and no undo step; the next
+        save writes it. Older files link a label to its markup by object number, which a save that renumbers objects
+        breaks: such a label is linked again, by reference, to the markup whose label position it sits on."""
+        for pno in range(self.doc.page_count):
+            ours = [(m, m._stored_measurement(_xget(self.doc, m.xref, MEASURE_KEY) or "")) for m in self.markups(page=pno)]
+            ours = [(m, r) for m, r in ours if r]
+            for a in self._page(pno).annots() or []:
+                if a.info.get("subject") == "Label" and self.doc.xref_get_key(a.xref, PARENT_KEY)[0] == "int":
+                    r = self._rv(pno, a.rect)
+                    center = ((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
+                    for m, (kind, _, _) in ours:
+                        if math.dist(center, m._label_center(kind)) < 0.5:
+                            self.doc.xref_set_key(a.xref, PARENT_KEY, f"{m.xref} 0 R")
+                            break
+            for m, stored in ours:
+                kind, val, unit = r = m.measurement()
+                if r != stored:
+                    self.doc.xref_set_key(m.xref, MEASURE_KEY, f"({kind}:{val:.10g}:{unit})")
+                    m._redraw_label(kind, val, unit)
 
     def _has_signatures(self, data: bytes) -> bool:
         """True if a signature field holds a signature whose signed bytes are still those of the file `data`.
@@ -1273,7 +1296,7 @@ class Document(SheetOps, PageOps):
         a = self._page(pno).add_freetext_annot(self._ru(pno, r), text, fontsize=10, text_color=color, fill_color=(1, 1, 1))
         a.set_info(title=self.author, subject="Label")
         a.update()
-        self.doc.xref_set_key(a.xref, PARENT_KEY, str(parent.xref))
+        self.doc.xref_set_key(a.xref, PARENT_KEY, f"{parent.xref} 0 R")
 
     @staticmethod
     def _centroid(pts):
@@ -1327,7 +1350,7 @@ class Document(SheetOps, PageOps):
         for c in cutouts:
             ca = self._page(pno).add_polygon_annot(self._tus(pno, c))
             self._finish(ca, (0.5, 0.5, 0.5), 1, "Cutout", fill=(1, 1, 1), opacity=0.8)
-            self.doc.xref_set_key(ca.xref, PARENT_KEY, str(a.xref))
+            self.doc.xref_set_key(ca.xref, PARENT_KEY, f"{a.xref} 0 R")
         if label:
             self._label(pno, self._centroid(pts), txt, color, a)
         return a, v
