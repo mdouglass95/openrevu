@@ -16,3 +16,16 @@ def test_pyproject_is_valid_and_versions_agree():
     assert set(proj["scripts"]) == {"openrevu", "openrevu-cli"}
     assert {"sign", "fill", "test"} <= set(proj["optional-dependencies"])
     assert "build-system" in meta
+
+
+def test_readme_screenshots_do_not_carry_the_local_login_name():
+    """make_screenshots.py writes markups whose author would otherwise be whoever runs it."""
+    import os
+    import subprocess
+    import sys
+    code = ("import sys, getpass; sys.path.insert(0, 'docs'); import make_screenshots; "
+            "print(getpass.getuser())")
+    env = {**os.environ, "LOGNAME": "someone-local", "USER": "someone-local", "USERNAME": "someone-local",
+           "QT_QPA_PLATFORM": "offscreen"}
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "Reviewer"

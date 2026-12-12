@@ -5,6 +5,7 @@ import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["OPENREVU_NO_SETTINGS"] = "1"  # do not touch real preferences
+os.environ["LOGNAME"] = "Reviewer"  # markup author; getpass.getuser() reads LOGNAME first, so no local login lands in the README
 import fitz
 from PyQt5 import QtCore, QtWidgets
 
