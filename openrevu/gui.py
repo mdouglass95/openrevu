@@ -10,7 +10,7 @@ import time
 import pymupdf as fitz  # PyMuPDF
 from PyQt5 import QtCore, QtGui, QtWidgets as W
 
-from . import __version__
+from . import __version__, theme
 from .canvas import PX_PER_PT, ZOOM_MAX_PCT, ZOOM_MIN_PCT, Canvas
 from .core import STATUSES, Document, FileChangedError, same_file, unit_label
 from .gui_ops import ERRORS, DocumentOps, parse_pages  # noqa: F401  (parse_pages re-exported)
@@ -59,15 +59,6 @@ TOOL_HINTS = {
     "Redact": "Drag an area. Then use Document > Apply redactions to remove the content.",
     "Count": "Click each item to count. Set the group name in the toolbar.",
 }
-STYLE = """
-QToolBar { spacing: 3px; padding: 2px 4px; border: 0; }
-QToolButton { padding: 3px 5px; border: 1px solid transparent; border-radius: 4px; }
-QToolButton:hover { background: #e6eefb; }
-QToolButton:checked { background: #cfe2ff; border: 1px solid #7aa7e6; }
-QDockWidget::title { padding: 5px 6px; background: #e8ebf0; }
-QTabBar::tab { padding: 6px 8px; }
-QTreeWidget::item { padding: 3px 0; }
-"""
 
 
 def custom_text(v) -> str:
@@ -119,18 +110,18 @@ class StartPage(W.QWidget):
         col = W.QVBoxLayout()
         col.setSpacing(14)
         title = W.QLabel("OpenRevu")
-        title.setStyleSheet("font-size: 30px; font-weight: 600;")
+        title.setObjectName("startTitle")
         sub = W.QLabel("Mark up, measure, and review PDF drawings.")
-        sub.setStyleSheet("color: #555; font-size: 14px;")
+        sub.setObjectName("startSub")
         col.addStretch(1)
         col.addWidget(title)
         col.addWidget(sub)
         row = W.QHBoxLayout()
-        self.btn_open = W.QPushButton(tool_icon("open", 22), " Open PDF…")
-        self.btn_images = W.QPushButton(tool_icon("images", 22), " New from images…")
+        self.btn_open = W.QPushButton(tool_icon("open"), " Open PDF…")
+        self.btn_images = W.QPushButton(tool_icon("images"), " New from images…")
         for b in (self.btn_open, self.btn_images):
             b.setMinimumHeight(40)
-            b.setStyleSheet("font-size: 14px; padding: 4px 18px;")
+            b.setObjectName("startAction")
             row.addWidget(b)
         row.addStretch(1)
         col.addLayout(row)
@@ -147,7 +138,7 @@ class StartPage(W.QWidget):
             "4. To measure: pick <i>Calibrate</i>, drag across a known dimension, then pick a measure tool.<br>"
             "<br><b>Keys</b>: V select · H pan · R rectangle · C cloud · T text · M length · F room fill · "
             "Ctrl+Z undo · Ctrl+F search")
-        tips.setStyleSheet("color: #444;")
+        tips.setObjectName("startTips")
         tips.setWordWrap(True)
         col.addWidget(tips)
         col.addStretch(2)
@@ -177,8 +168,9 @@ class Main(DocumentOps, W.QMainWindow):
         super().__init__()
         self.setWindowTitle("OpenRevu")
         self.resize(1480, 920)
-        self.setStyleSheet(STYLE)
         self.prefs = prefs or Prefs()
+        self._themed: list = []         # repaints what a theme switch cannot reach through the stylesheet
+        theme.apply(W.QApplication.instance(), self.prefs.get("theme", theme.DEFAULT))
         self.clipboard: dict | None = None
         self.chest = ToolChest()
         self.color = (1.0, 0.0, 0.0)
@@ -389,14 +381,18 @@ class Main(DocumentOps, W.QMainWindow):
         t.setIconSize(QtCore.QSize(22, 22))
         return t
 
-    @staticmethod
-    def _add_panel(tabs, widget, name, icon_name):
+    def _add_panel(self, tabs, widget, name, icon_name):
         """Icon-only tab. The name is kept in the tab data and the tooltip."""
-        # Qt turns the contents of a west-side tab 90 degrees counter-clockwise; turn the icon back so it reads upright
-        pm = tool_icon(icon_name, 22).pixmap(22, 22).transformed(QtGui.QTransform().rotate(90), QtCore.Qt.SmoothTransformation)
-        i = tabs.addTab(widget, QtGui.QIcon(pm), "")
+        i = tabs.addTab(widget, QtGui.QIcon(), "")
         tabs.setTabToolTip(i, name)
         tabs.tabBar().setTabData(i, name)
+
+        def paint_icon():
+            # Qt turns the contents of a west-side tab 90 degrees counter-clockwise; turn the icon back so it reads upright
+            pm = tool_icon(icon_name).pixmap(22, 22).transformed(QtGui.QTransform().rotate(90), QtCore.Qt.SmoothTransformation)
+            tabs.setTabIcon(i, QtGui.QIcon(pm))
+        self._themed.append(paint_icon)
+        paint_icon()
         return i
 
     @staticmethod
@@ -432,7 +428,7 @@ class Main(DocumentOps, W.QMainWindow):
         for text, icon, tip, fn in (("Add", "add", "Add a bookmark for the current page", self.add_bookmark),
                                     ("Remove", "delete", "Remove the selected bookmark", self.remove_bookmark),
                                     ("Auto", "auto", "Make bookmarks from the sheet numbers", self.auto_bookmarks)):
-            b = W.QPushButton(tool_icon(icon, 18), text)
+            b = W.QPushButton(tool_icon(icon), text)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
@@ -473,7 +469,7 @@ class Main(DocumentOps, W.QMainWindow):
                                     ("Revision", "add", "Add a revision to the selected sheets", self.add_revision_dialog),
                                     ("Index", "sheets", "Insert a sheet index page with links", self.insert_index_page),
                                     ("Slip", "open", "Replace sheets with a new version and keep the markups", self.slip_sheet_dialog)):
-            b = W.QPushButton(tool_icon(icon, 18), text)
+            b = W.QPushButton(tool_icon(icon), text)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, f=fn: f())
             srow.addWidget(b)
@@ -502,7 +498,7 @@ class Main(DocumentOps, W.QMainWindow):
         self.p_reply = W.QLineEdit(placeholderText="Write a reply, then press Enter")
         self.p_info = W.QLabel("Select a markup to see its properties.")
         self.p_info.setWordWrap(True)
-        self.p_info.setStyleSheet("color: #666;")
+        self.p_info.setProperty("role", "muted")
         pl.addRow(self.p_info)
         self.p_custom_form = W.QFormLayout()          # one editor for each custom column
         self.p_custom_editors: dict = {}
@@ -526,7 +522,7 @@ class Main(DocumentOps, W.QMainWindow):
         row = W.QHBoxLayout()
         for text, icon, tip, fn in (("Add selected", "add", "Save the selected markup as a tool", self.chest_add),
                                     ("Remove", "delete", "Remove the selected tool from My Tools", self.chest_remove)):
-            b = W.QPushButton(tool_icon(icon, 18), text)
+            b = W.QPushButton(tool_icon(icon), text)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
@@ -543,7 +539,7 @@ class Main(DocumentOps, W.QMainWindow):
         for text, icon, tip, fn in (("Calibrate", "Calibrate", "Drag across a known dimension", lambda: self.set_tool("Calibrate")),
                                     ("Ratio…", "measure", "Set the scale as a ratio", self.scale_ratio),
                                     ("Viewport", "Viewport", "Give a region of the page its own scale", lambda: self.set_tool("Viewport"))):
-            b = W.QPushButton(tool_icon(icon, 18), text)
+            b = W.QPushButton(tool_icon(icon), text)
             b.setToolTip(tip)
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
@@ -600,6 +596,19 @@ class Main(DocumentOps, W.QMainWindow):
         self.right_tabs.currentChanged.connect(self._refresh_markups_if_stale)
         self.resizeDocks([self.left_dock, self.right_dock], [230, 290], QtCore.Qt.Horizontal)
         self.resizeDocks([self.d_markups], [190], QtCore.Qt.Vertical)
+
+    def set_theme(self, name: str):
+        """Switch the whole window to a theme and remember the choice for the next start."""
+        t = theme.apply(W.QApplication.instance(), name)
+        self.prefs.set("theme", t.name)
+        self.theme_actions[t.name].setChecked(True)
+        for repaint in self._themed:
+            repaint()
+        for btn in (self.btn_stroke, self.btn_fill):
+            self._paint_swatch(btn, btn.rgb)
+        for i in range(self.tabs.count()):
+            if isinstance(self.tabs.widget(i), Canvas):
+                self.tabs.widget(i).apply_theme()
 
     def show_panel(self, name: str):
         """Bring a panel to the front: Thumbnails, Bookmarks, Search, Layers, Properties, Tool Chest, Measurements."""
@@ -678,6 +687,16 @@ class Main(DocumentOps, W.QMainWindow):
         v.addSeparator()
         for d in (self.left_dock, self.right_dock, self.d_markups):
             v.addAction(d.toggleViewAction())
+        v.addSeparator()
+        self.theme_actions: dict[str, W.QAction] = {}
+        group = W.QActionGroup(self)
+        for t in theme.THEMES.values():
+            a = group.addAction(t.name.capitalize())
+            a.setCheckable(True)
+            a.setChecked(t is theme.current())
+            a.triggered.connect(lambda _=False, n=t.name: self.set_theme(n))
+            self.theme_actions[t.name] = a
+        v.addMenu("Theme").addActions(group.actions())
 
         d = mb.addMenu("&Document")
         for text, fn in (("Insert blank page…", self.insert_blank), ("Insert pages from PDF…", self.insert_pdf),
@@ -738,7 +757,7 @@ class Main(DocumentOps, W.QMainWindow):
         tb = self.addToolBar("Main")
         tb.setObjectName("Main")
         tb.setMovable(False)
-        tb.setIconSize(QtCore.QSize(22, 22))
+        tb.setIconSize(QtCore.QSize(theme.ICON_PX, theme.ICON_PX))
         for icon, text, fn, tip in (("open", "Open", self.open_dialog, "Open (Ctrl+O)"),
                                     ("save", "Save", self.save, "Save (Ctrl+S)")):
             a = tb.addAction(tool_icon(icon), text)
@@ -762,8 +781,8 @@ class Main(DocumentOps, W.QMainWindow):
         for title, names in TOOL_GROUPS.items():
             btn = W.QToolButton()
             btn.setPopupMode(W.QToolButton.MenuButtonPopup)
-            btn.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
-            btn.setMinimumWidth(120)
+            btn.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+            btn.setIconSize(tb.iconSize())
             menu = W.QMenu(btn)
             for n in names:
                 a = self._make_tool_action(n)
@@ -863,22 +882,24 @@ class Main(DocumentOps, W.QMainWindow):
         self._paint_swatch(self.btn_fill, None)
         self._show_tool_options("Select")
 
-    @staticmethod
-    def _icon_label(icon_name, tip):
+    def _icon_label(self, icon_name, tip):
         lbl = W.QLabel()
-        lbl.setPixmap(tool_icon(icon_name, 18).pixmap(18, 18))
+        self._themed.append(lambda: lbl.setPixmap(tool_icon(icon_name).pixmap(18, 18)))
+        self._themed[-1]()
         lbl.setToolTip(tip)
         lbl.setContentsMargins(6, 0, 2, 0)
         return lbl
 
     @staticmethod
     def _paint_swatch(btn, rgb):
+        btn.rgb = rgb      # kept so a theme switch can paint the border again
         if rgb is None:
-            btn.setStyleSheet("background: white; border: 1px solid #888; background-image: none;")
+            btn.setStyleSheet(f"background: {theme.current().panel}; border: 1px solid {theme.current().border}; background-image: none;")
             btn.setText("∅")
         else:
             btn.setText("")
-            btn.setStyleSheet("background-color: rgb(%d,%d,%d); border: 1px solid #555;" % tuple(int(v * 255) for v in rgb))
+            btn.setStyleSheet("background-color: rgb(%d,%d,%d); border: 1px solid %s;"
+                              % (*(int(v * 255) for v in rgb), theme.current().border))
 
     def _show_tool_options(self, tool: str):
         for key, acts in self.opt_widgets.items():
@@ -905,12 +926,11 @@ class Main(DocumentOps, W.QMainWindow):
         sb = self.statusBar()
         self.lbl_scale, self.lbl_page, self.lbl_zoom = W.QLabel(), W.QLabel(), W.QLabel()
         for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
-            lbl.setStyleSheet("padding: 0 10px;")
             sb.addPermanentWidget(lbl)
         self.restricted_notice = W.QPushButton("This PDF restricts editing")
         self.restricted_notice.setFlat(True)
         self.restricted_notice.setCursor(QtCore.Qt.PointingHandCursor)
-        self.restricted_notice.setStyleSheet("padding: 0 10px; border: none; color: white; background: #b35900;")
+        self.restricted_notice.setObjectName("restrictedNotice")
         self.restricted_notice.setToolTip("The author of this PDF does not allow markups or changes. You can still add "
                                           "them, but Save asks for a new file name, so the original stays as issued. "
                                           "The copy keeps the same restrictions. Click to enter the owner password.")
@@ -1995,7 +2015,6 @@ def main(argv=None):
     if len(argv) > 1 and argv[1] == "--selftest":
         return selftest()
     app = W.QApplication(argv)
-    app.setStyle("Fusion")
     win = Main(argv[1] if len(argv) > 1 else None)
     install_excepthook(lambda: win)
     for extra in argv[2:]:

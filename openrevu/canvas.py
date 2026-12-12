@@ -7,6 +7,7 @@ import math
 import pymupdf as fitz  # PyMuPDF
 from PyQt5 import QtCore, QtGui, QtWidgets as W
 
+from . import theme
 from .core import UNITS, Document, Markup, Scale
 
 GAP = 14
@@ -47,7 +48,7 @@ class Canvas(W.QGraphicsView):
     def __init__(self, doc: Document):
         super().__init__()
         self.setScene(W.QGraphicsScene(self))
-        self.setBackgroundBrush(QtGui.QColor("#595959"))
+        self.apply_theme()
         self.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop)
         self.setRenderHint(QtGui.QPainter.SmoothPixmapTransform)
         self.doc = doc
@@ -78,6 +79,9 @@ class Canvas(W.QGraphicsView):
         self.horizontalScrollBar().valueChanged.connect(self.render_visible)
         self.relayout()
         self.set_tool("Select")
+
+    def apply_theme(self):
+        self.setBackgroundBrush(QtGui.QColor(theme.current().canvas))
 
     def set_tool(self, name: str):
         self.tool = name

@@ -3,9 +3,9 @@ import os
 import pytest
 
 pytest.importorskip("PyQt5")
-from PyQt5 import QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
-from openrevu import icons
+from openrevu import icons, theme
 from openrevu.gui import TOOL_GROUPS
 
 
@@ -45,13 +45,41 @@ def test_unknown_icon_name_gives_a_visible_fallback_not_an_empty_button():
     assert any(img.pixelColor(x, y).alpha() > 0 for x in range(24) for y in range(24))
 
 
-def test_measure_tools_are_tinted_blue_and_others_dark():
-    def dominant(name):
-        img = icons.tool_icon(name).pixmap(24, 24).toImage()
-        px = [img.pixelColor(x, y) for x in range(24) for y in range(24) if img.pixelColor(x, y).alpha() > 200]
-        return max(set((c.red() // 40, c.green() // 40, c.blue() // 40) for c in px), key=lambda k: sum(1 for c in px if (c.red() // 40, c.green() // 40, c.blue() // 40) == k))
-    assert dominant("Length")[2] > dominant("Length")[0]      # blue channel dominates
-    assert dominant("Rectangle")[0] <= 1 and dominant("Rectangle")[2] <= 1  # dark grey
+@pytest.fixture
+def themed(_app):
+    """Run a test under each theme, then put the default back."""
+    yield lambda name: theme.apply(_app, name)
+    theme.apply(_app, theme.DEFAULT)
+
+
+def ink_of(icon, size=24):
+    """The colour most of the icon's opaque pixels have."""
+    img = icon.pixmap(size, size).toImage()
+    px = [img.pixelColor(x, y) for x in range(size) for y in range(size) if img.pixelColor(x, y).alpha() == 255]
+    return max(set(c.name() for c in px), key=lambda n: sum(1 for c in px if c.name() == n))
+
+
+@pytest.mark.parametrize("name", ["dark", "light"])
+def test_measure_tools_take_the_accent_and_others_the_text_colour(themed, name):
+    t = themed(name)
+    assert ink_of(icons.tool_icon("Length")) == t.accent
+    assert ink_of(icons.tool_icon("Rectangle")) == t.text
+
+
+def test_an_icon_follows_a_theme_switch_without_being_rebuilt(themed):
+    icon = icons.tool_icon("Rectangle")
+    themed("dark")
+    dark = ink_of(icon)
+    themed("light")
+    assert dark == theme.DARK.text and ink_of(icon) == theme.LIGHT.text
+
+
+def test_a_disabled_icon_is_muted(themed):
+    t = themed("dark")
+    pm = icons.tool_icon("Rectangle").pixmap(QtCore.QSize(24, 24), QtGui.QIcon.Disabled)
+    img = pm.toImage()
+    px = {img.pixelColor(x, y).name() for x in range(24) for y in range(24) if img.pixelColor(x, y).alpha() == 255}
+    assert px == {t.muted}
 
 
 def test_stroke_width_is_normalised_and_colour_replaced():
@@ -64,3 +92,16 @@ def test_icons_are_declared_as_package_data():
     import pathlib
     meta = tomllib.loads((pathlib.Path(__file__).resolve().parent.parent / "pyproject.toml").read_text())
     assert "icons_svg/*.svg" in meta["tool"]["setuptools"]["package-data"]["openrevu"]
+
+
+def test_icons_painted_on_a_hidpi_surface_are_sharp():
+    """Item views draw icons through QIcon.paint; on a 2x screen that must render at 2x, not upscale a 1x pixmap."""
+    img = QtGui.QImage(64, 64, QtGui.QImage.Format_ARGB32)
+    img.fill(0)
+    img.setDevicePixelRatio(2)
+    p = QtGui.QPainter(img)
+    icons.tool_icon("Rectangle").paint(p, QtCore.QRect(0, 0, 16, 16))
+    p.end()
+    blocks_differ = any(len({img.pixel(x + dx, y + dy) for dx in (0, 1) for dy in (0, 1)}) > 1
+                        for x in range(0, 32, 2) for y in range(0, 32, 2))
+    assert blocks_differ, "every 2x2 device-pixel block is uniform: the icon was drawn at 1x and scaled up"

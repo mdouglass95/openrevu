@@ -1,10 +1,11 @@
-"""Regenerates the README screenshots: QT_QPA_PLATFORM=offscreen python docs/make_screenshots.py"""
+"""Regenerates the README screenshots: QT_QPA_PLATFORM=offscreen python docs/make_screenshots.py [dark|light [out_dir]]"""
 import os
 import sys
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["OPENREVU_NO_SETTINGS"] = "1"  # do not touch real preferences
+os.environ["LOGNAME"] = "Reviewer"  # markup author; getpass.getuser() reads LOGNAME first, so no local login lands in the README
 import fitz
 from PyQt5 import QtCore, QtWidgets
 
@@ -34,12 +35,18 @@ def sample_plan(path):
 
 
 def main():
+    global OUT
+    theme = sys.argv[1] if len(sys.argv) > 1 else None       # default: the dark theme
+    if len(sys.argv) > 2:
+        OUT = os.path.abspath(sys.argv[2])
+        os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp()
     pdf = os.path.join(tmp, "Sample project.pdf")
     sample_plan(pdf)
     app = QtWidgets.QApplication([])
-    app.setStyle("Fusion")
     w = Main()
+    if theme:
+        w.set_theme(theme)
     w.resize(1500, 950)
     w.show()
     w.prefs.add_recent(pdf)

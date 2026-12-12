@@ -2,7 +2,8 @@
 
 Almost all icons come from the Lucide set (ISC licence, bundled in icons_svg/ with its licence text).
 Squiggly and Redact have no Lucide match, so they are drawn here with the same stroke style.
-Icons are drawn from SVG text, so they stay sharp at any size and any colour."""
+Icons are drawn from SVG text, so they stay sharp at any size, and they take their colour from the active theme
+when they are painted, so a theme switch needs no rebuild."""
 from __future__ import annotations
 
 import os
@@ -10,9 +11,9 @@ import re
 
 from PyQt5 import QtCore, QtGui, QtSvg
 
+from . import theme
+
 SVG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons_svg")
-INK = "#2f3640"
-BLUE = "#1f6feb"
 STROKE = 1.8  # a little lighter than Lucide's default of 2, so small icons look clean
 
 # icon name -> Lucide file (without .svg). Tool names match the tool names used by the canvas.
@@ -77,21 +78,50 @@ def _render(svg: str, px: int) -> QtGui.QPixmap:
     return pm
 
 
-def tool_icon(name: str, size: int = 24, color: str | None = None) -> QtGui.QIcon:
-    """Icon for a tool or action name. Measure tools are blue, everything else dark grey."""
-    color = color or (BLUE if name in MEASURE_TOOLS else INK)
-    key = (name, size, color)
-    if key not in _cache:
-        svg = _svg_for(name, color) or _custom_svg(name, color)
-        icon = QtGui.QIcon()
-        if svg is None:  # unknown name: a neutral dot, never an empty button
-            svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" '
-                   f'fill="{color}"/></svg>')
-        for scale in (1, 2):
-            icon.addPixmap(_render(svg, size * scale))
-        _cache[key] = icon
-    return _cache[key]
+def _ink(name: str, mode) -> str:
+    """Measure tools take the accent colour, everything else the text colour. A disabled icon is muted."""
+    t = theme.current()
+    if mode == QtGui.QIcon.Disabled:
+        return t.muted
+    return t.accent if name in MEASURE_TOOLS else t.text
+
+
+class _ThemedIcon(QtGui.QIconEngine):
+    """Draws one icon in the colour the active theme gives it, at whatever size the widget asks for."""
+
+    def __init__(self, name: str):
+        super().__init__()
+        self.name = name
+
+    def _pixmap(self, size: QtCore.QSize, mode, scale: float = 1.0) -> QtGui.QPixmap:
+        colour = _ink(self.name, mode)
+        px = max(1, round(min(size.width(), size.height()) * scale))
+        key = (self.name, colour, px)
+        if key not in _cache:
+            svg = _svg_for(self.name, colour) or _custom_svg(self.name, colour)
+            if svg is None:  # unknown name: a neutral dot, never an empty button
+                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" '
+                       f'fill="{colour}"/></svg>')
+            _cache[key] = _render(svg, px)
+        pm = QtGui.QPixmap(_cache[key])
+        pm.setDevicePixelRatio(scale)
+        return pm
+
+    def pixmap(self, size, mode, state):
+        return self._pixmap(size, mode)
+
+    def paint(self, painter, rect, mode, state):
+        # Item views draw icons through here: render at the surface's pixel ratio so 2x screens stay sharp.
+        painter.drawPixmap(rect.topLeft(), self._pixmap(rect.size(), mode, painter.device().devicePixelRatioF()))
+
+    def clone(self):
+        return _ThemedIcon(self.name)
+
+
+def tool_icon(name: str) -> QtGui.QIcon:
+    """Icon for a tool or action name, in the active theme's colours."""
+    return QtGui.QIcon(_ThemedIcon(name))
 
 
 def has_icon(name: str) -> bool:
-    return _svg_for(name, INK) is not None or _custom_svg(name, INK) is not None
+    return _svg_for(name, "currentColor") is not None or _custom_svg(name, "currentColor") is not None
