@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("PyQt5")
 from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
 
+from openrevu import pdfa
 from openrevu.core import Document
 from openrevu.gui import Main, parse_pages
 
@@ -497,6 +498,22 @@ def test_header_menu_lists_add_and_remove(win):
     assert called["actions"] == ["Add column…", "Remove column"]
 
 
+def test_measurement_summary_names_area_and_volume_units(win, monkeypatch):
+    d = win.doc
+    d.add_area(0, [(10, 10), (110, 10), (110, 110), (10, 110)])
+    d.add_area(0, [(10, 10), (110, 10), (110, 110), (10, 110)], subject="Volume", depth=2)
+    d.add_length(0, [(10, 10), (110, 10)]); win._after_change()
+    seen = {}
+
+    def grab(dlg):
+        t = dlg.findChild(QtWidgets.QTableWidget)
+        seen.update(rows={t.item(r, 0).text(): t.item(r, 4).text() for r in range(t.rowCount())})
+        return 0
+    monkeypatch.setattr(QtWidgets.QDialog, "exec_", grab)
+    win.show_summary()
+    assert seen["rows"] == {"Area": "ft²", "Volume": "ft³", "Length": "ft"}
+
+
 def test_export_markup_summary_from_the_menu(win, tmp_path, monkeypatch):
     w = win
     w.doc.add_rect(0, fitz.Rect(100, 200, 200, 260)); w.doc.markups()[0].set_comment("see this"); w._after_change()
@@ -779,7 +796,7 @@ def test_save_anyway_overwrites_a_signed_pdf_and_asks_only_once(signed_win, sign
     seen = answer_with(monkeypatch, "Save anyway")
     w.save()
     assert seen["asked"] == 1 and len(Document(signed_pdf).markups()) == 1
-    assert w.doc.signed          # the in-place save reopened the file; it still holds the (now broken) signatures
+    assert not w.doc.signed      # the in-place save rewrote the file: its signatures are broken
 
     w.doc.add_rect(0, fitz.Rect(300, 300, 400, 400))
     w.save()
@@ -873,6 +890,23 @@ def test_a_copy_command_saves_over_the_signed_original_when_told_to(signed_win, 
     seen = answer_with(monkeypatch, "Save anyway")
     _copy_commands(w, monkeypatch)["optimize"]()
     assert seen["asked"] == 1 and Path(signed_pdf).read_bytes() != original
+
+
+@pytest.mark.parametrize("command", ["save_encrypted", "optimize", pytest.param(
+    "export_pdfa", marks=pytest.mark.skipif(not pdfa.available(), reason="Ghostscript not installed"))])
+def test_save_after_a_copy_replaced_the_signed_original_does_not_ask_about_signatures(signed_win, signed_pdf, monkeypatch,
+                                                                                      command):
+    """Issue #82: the copy is a full rewrite, so the file has no intact signatures left. Save still names the copy (#58)."""
+    w = signed_win
+    run = {**_copy_commands(w, monkeypatch), "export_pdfa": w.export_pdfa}[command]
+    for name in ("information", "warning"):             # the PDF/A report shown after the export
+        monkeypatch.setattr(QtWidgets.QMessageBox, name, staticmethod(lambda *a, **k: None))
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (signed_pdf, "")))
+    answer_with(monkeypatch, "Save anyway")
+    run()
+    seen = answer_with(monkeypatch, "Cancel")
+    w.save()
+    assert seen["asked"] == 1 and seen["text"].startswith("You replaced this file with")
 
 
 def test_a_copy_command_to_another_file_does_not_ask(signed_win, monkeypatch, tmp_path):
