@@ -235,6 +235,83 @@ def test_cropping_a_page_rewrites_its_page_viewport_to_the_cropped_size(tmp_path
     assert list(vp[0]) == pytest.approx([0, 0, 300, 400], abs=0.01)
 
 
+# A viewport at visual (100, 100, 300, 300) on an upright 612 x 792 pt page has this /BBox in PDF user space (y up).
+DETAIL_BBOX = [100, 492, 300, 692]
+DETAIL = Scale.from_ratio(1, 10, "ft")
+
+
+def _visual_viewports(doc):
+    return [(p, pytest.approx(list(r), abs=0.01)) for p, r, _ in doc.viewports]
+
+
+def test_rotating_a_page_keeps_its_viewport_on_the_same_part_of_the_drawing(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.add_viewport(0, (100, 100, 300, 300), DETAIL)
+    doc.rotate_pages([0], 90)
+    # turned 90 degrees clockwise, the drawing under visual (100, 100, 300, 300) is now at x 792-300..792-100
+    assert _visual_viewports(doc) == [(0, [492, 100, 692, 300])]
+    assert doc.scale_at(0, [(592, 200)]).unit_per_pt == pytest.approx(DETAIL.unit_per_pt)
+    assert doc.scale_at(0, [(200, 200)]) == doc.scale_for(0)      # where the viewport was before the turn
+    out = _saved(doc, tmp_path)
+    assert [list(b) for b, *_ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]   # Revu sees no move
+    assert _visual_viewports(Document(str(out))) == [(0, [492, 100, 692, 300])]
+    doc.undo()
+    assert _visual_viewports(doc) == [(0, [100, 100, 300, 300])]
+
+
+def test_cropping_a_page_keeps_its_viewports_on_the_same_part_of_the_drawing(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.add_viewport(0, (100, 100, 300, 300), DETAIL)
+    doc.crop_page(0, (50, 50, 500, 700))
+    assert _visual_viewports(doc) == [(0, [50, 50, 250, 250])]
+    assert doc.scale_at(0, [(60, 60)]).unit_per_pt == pytest.approx(DETAIL.unit_per_pt)
+    assert [list(b) for b, *_ in _viewports(_saved(doc, tmp_path))] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
+
+
+def test_a_crop_that_cuts_a_viewport_off_the_page_keeps_the_whole_viewport(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.add_viewport(0, (100, 100, 300, 300), DETAIL)
+    doc.crop_page(0, (200, 200, 612, 792))                        # cuts the viewport in part: it is not clipped
+    assert _visual_viewports(doc) == [(0, [-100, -100, 100, 100])]
+    assert doc.scale_at(0, [(50, 50)]).unit_per_pt == pytest.approx(DETAIL.unit_per_pt)
+    doc.crop_page(0, (300, 300, 412, 592))                        # the viewport is now wholly off the page
+    assert _visual_viewports(doc) == [(0, [-400, -400, -200, -200])]
+    out = _saved(doc, tmp_path)
+    assert [list(b) for b, *_ in _viewports(out)] == [pytest.approx(DETAIL_BBOX, abs=0.01)]
+    doc.undo(); doc.undo()                                        # undoing the crops shows it where it was set
+    assert _visual_viewports(doc) == [(0, [100, 100, 300, 300])]
+
+
+def test_a_viewport_over_the_whole_page_survives_undo_and_redo(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    doc.add_viewport(0, (0, 0, 612, 792), DETAIL)
+    doc.add_rect(0, (100, 100, 200, 200))
+    doc.undo()
+    assert _visual_viewports(doc) == [(0, [0, 0, 612, 792])]
+    doc.redo()
+    assert _visual_viewports(doc) == [(0, [0, 0, 612, 792])]
+    assert doc.scale_for(0).unit_per_pt == pytest.approx(Scale.from_ratio(0.25, 1, "ft").unit_per_pt)
+
+
+def test_a_viewport_over_the_whole_page_does_not_become_its_page_scale(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.add_viewport(0, (0, 0, 612, 792), DETAIL)
+    again = Document(str(_saved(doc, tmp_path)))
+    assert _visual_viewports(again) == [(0, [0, 0, 612, 792])]
+    assert 0 not in again.page_scales
+
+
+def test_cropping_a_page_to_inside_a_viewport_keeps_the_viewport(tmp_path):
+    doc = Document(str(_two_pages(tmp_path)))
+    doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    doc.add_viewport(0, (100, 100, 300, 300), DETAIL)
+    doc.crop_page(0, (150, 150, 250, 250))                        # the viewport now covers the whole page
+    again = Document(str(_saved(doc, tmp_path)))
+    assert _visual_viewports(again) == [(0, [-50, -50, 150, 150])]
+    assert again.scale_for(0).unit_per_pt == pytest.approx(Scale.from_ratio(0.25, 1, "ft").unit_per_pt)
+
+
 def test_a_slip_sheeted_page_keeps_its_page_scale(tmp_path):
     doc = Document(str(_two_pages(tmp_path)))
     doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
@@ -275,3 +352,26 @@ def test_openrevu_file_saved_by_revu_keeps_its_scales_and_values():
         assert ours[subject] == pytest.approx(value, rel=1e-3), subject
     doc.set_scale(Scale.from_ratio(1, 10, "ft"))                  # Revu kept /OR_Default: pages 1 and 3 follow it
     assert [round(doc.scale_for(p).unit_per_pt * 72, 6) for p in range(3)] == [10, 4, 10]
+
+
+def _labels(doc: fitz.Document, pno=0) -> dict:
+    """{xref: text} of the measurement labels drawn on a page."""
+    return {a.xref: a.info["content"] for a in doc[pno].annots() if a.info["subject"] == "Label"}
+
+
+def test_label_shows_the_value_revu_measured_again(tmp_path):
+    with fitz.open(ROUND_TRIP) as f:
+        before = _labels(f)
+    assert sorted(before.values()) == ["10.00 ft", "24.00 ft", "32.00 ft", "384.00 ft²", "80.00 ft"]
+    doc = Document(str(ROUND_TRIP))
+    after = _labels(doc.doc)
+    # VL1 is 8 ft since Revu measured it again (see above): only its label is redrawn
+    assert sorted(after.values()) == ["24.00 ft", "32.00 ft", "384.00 ft²", "8.00 ft", "80.00 ft"]
+    assert {x: t for x, t in after.items() if t != "8.00 ft"} == {x: t for x, t in before.items() if t != "10.00 ft"}
+    assert not doc.modified and doc.undo_steps == 0               # opening the file is not an edit
+    with fitz.open(_saved(doc, tmp_path)) as f:
+        saved = _labels(f)
+    assert sorted(saved.values()) == sorted(after.values())
+    again = Document(str(tmp_path / "out.pdf"))                  # the saved file holds the new value: nothing to redraw
+    assert _labels(again.doc) == saved
+    assert [m.measurement() for m in again.markups()] == [m.measurement() for m in doc.markups()]

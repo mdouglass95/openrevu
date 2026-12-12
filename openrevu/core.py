@@ -147,17 +147,23 @@ def feet_inches(inches: float, denominator: int = 16) -> str:
     return f"{sign}{feet}' {inch_text}\"" if feet else f"{sign}{inch_text}\""
 
 
+def unit_label(kind: str, unit: str) -> str:
+    """The unit a measurement is shown in, e.g. 'area' 'ft' -> 'ft²', 'angle' 'deg' -> '°'."""
+    if kind == "angle":
+        return "°"
+    return unit + {"area": "²", "volume": "³"}.get(kind, "")
+
+
 def format_value(kind: str, val: float, unit: str, style: str = "decimal", denominator: int = 16) -> str:
     """Human-readable measurement, e.g. 'area' 12.5 'ft' -> '12.50 ft²'.
     With style='feet-inches', lengths in feet or inches read like 12' 6 1/2\"."""
-    suffix = {"area": "²", "volume": "³"}.get(kind, "")
     if kind == "angle":
-        return f"{val:.1f}°"
+        return f"{val:.1f}{unit_label(kind, unit)}"
     if kind == "count":
-        return f"{val:g} ea"
+        return f"{val:g} {unit_label(kind, unit)}"
     if style == "feet-inches" and kind in ("length", "perimeter", "diameter") and unit in ("ft", "in"):
         return feet_inches(val * (12 if unit == "ft" else 1), denominator)
-    return f"{val:.2f} {unit}{suffix}"
+    return f"{val:.2f} {unit_label(kind, unit)}"
 
 
 def _same_rect(a, b, tol=0.5) -> bool:
@@ -181,8 +187,9 @@ def _same_scale(a: Scale, b: Scale) -> bool:
 
 
 def _same_viewport(a, b) -> bool:
-    """True if two (bbox, (unit, factor), default) viewports are the same, within the precision of a PDF."""
-    (ra, (ua, fa), da), (rb, (ub, fb), db) = a, b
+    """True if two (bbox, (unit, factor), default, named) viewports are the same, within the precision of a PDF.
+    named is not compared, so a /VP from another program whose detail viewports have no /Name is not rewritten."""
+    (ra, (ua, fa), da, _), (rb, (ub, fb), db, _) = a, b
     return ua == ub and math.isclose(fa, fb, rel_tol=_PDF_TOL) and da == db and _same_rect(ra, rb, tol=0.01)
 
 
@@ -193,7 +200,7 @@ def _same_viewports(a, b) -> bool:
 def _fingerprint(vps) -> str:
     """The fingerprint of a page's /VP viewports that settings saved before OpenRevu wrote /VP kept (see
     Document._import_legacy_viewports)."""
-    return hashlib.sha1(repr([(b, m) for b, m, _ in vps]).encode()).hexdigest()[:16]
+    return hashlib.sha1(repr([(b, m) for b, m, *_ in vps]).encode()).hexdigest()[:16]
 
 
 def _xget(doc, xref, key):
@@ -406,7 +413,7 @@ class Markup:
 
     def _children(self):
         return [a for a in self._page.annots() or []
-                if _xget(self.d.doc, a.xref, PARENT_KEY) == str(self.xref)]
+                if _xget(self.d.doc, a.xref, PARENT_KEY) in (f"{self.xref} 0 R", str(self.xref))]
 
     def points(self):
         """Geometry in visual coordinates: list of points; for Ink, list of strokes."""
@@ -591,7 +598,13 @@ class Markup:
 
 
 class FileChangedError(OSError):
-    """An in-place save found that another program changed the file since this document opened or last saved it."""
+    """An in-place save found that the file changed since this document opened or last saved it.
+    `own_write` is None if another program changed it. If this document last wrote a copy over its own file (an
+    encrypted, optimized or PDF/A copy), `own_write` is a sentence that names that copy for the user."""
+
+    def __init__(self, message: str, own_write: str | None = None):
+        super().__init__(message)
+        self.own_write = own_write
 
 
 class Document(SheetOps, PageOps):
@@ -599,6 +612,8 @@ class Document(SheetOps, PageOps):
     def __init__(self, path: str | None = None, password: str | None = None):
         # Stat before reading: a change between the two then shows as a change at save, never goes unnoticed.
         self._disk = _disk_state(path)
+        # (sentence for the user, file state it left) of the last copy written over this document's own file
+        self._own_copy: tuple[str, tuple[int, int] | None] | None = None
         data = self._read(path) if path else None
         self.doc = fitz.open("pdf", data) if path else fitz.open()
         encrypted = bool(self.doc.needs_pass)
@@ -609,6 +624,7 @@ class Document(SheetOps, PageOps):
         if encrypted and not auth:
             raise PermissionError("password required or incorrect")
         self.path = path
+        self.suggested_path = None   # set by recovered_from(): the file a recovered document was made from
         self._password = password if encrypted else None  # re-applied on save so protection is never silently dropped
         is_owner = bool(auth & 4)                # authenticate() sets bit 4 for the owner password
         # What this user may do: everything for an unencrypted file or the owner, else what the file allows.
@@ -621,16 +637,39 @@ class Document(SheetOps, PageOps):
         self._pcache: dict[int, fitz.Page] = {}
         self.revision = 0            # counts changes, so caches know when to rebuild
         self._link_doc, self._link_rev = None, -1
-        self.viewports: list = []
+        self._viewports: list = []   # [(page, rect in PDF user space, scale)], as the pages' /VP hold them
         self.unit_style, self.fraction = "decimal", 16
         self.columns: list = []   # custom Markups List columns: {"name", "type", "choices"}
         self._joined: set[int] = set()   # journal steps that undo together with the step before them
         self._merge = None               # (key, journal position, time) of the last step that a next one may join
         self.modified = False
         self.default_scale, self.page_scales = self._load_scales()
+        self._adopt_revu_values()
         # A full rewrite (all save() can do) invalidates digital signatures, so callers warn before saving over the
-        # file. Set once at open: the signatures in the file on disk are what a save would break.
+        # file. True while the file at self.path still holds the signatures it had at open; any rewrite of it clears it.
         self.signed = data is not None and self._has_signatures(data)
+
+    def _adopt_revu_values(self):
+        """Give each OpenRevu measurement that Revu measured again the value Revu computed (see Markup.measurement),
+        and redraw its label. Runs while opening, before the journal starts, so it is no edit and no undo step; the next
+        save writes it. Older files link a label to its markup by object number, which a save that renumbers objects
+        breaks: such a label is linked again, by reference, to the markup whose label position it sits on."""
+        for pno in range(self.doc.page_count):
+            ours = [(m, m._stored_measurement(_xget(self.doc, m.xref, MEASURE_KEY) or "")) for m in self.markups(page=pno)]
+            ours = [(m, r) for m, r in ours if r]
+            for a in self._page(pno).annots() or []:
+                if a.info.get("subject") == "Label" and self.doc.xref_get_key(a.xref, PARENT_KEY)[0] == "int":
+                    r = self._rv(pno, a.rect)
+                    center = ((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
+                    for m, (kind, _, _) in ours:
+                        if math.dist(center, m._label_center(kind)) < 0.5:
+                            self.doc.xref_set_key(a.xref, PARENT_KEY, f"{m.xref} 0 R")
+                            break
+            for m, stored in ours:
+                kind, val, unit = r = m.measurement()
+                if r != stored:
+                    self.doc.xref_set_key(m.xref, MEASURE_KEY, f"({kind}:{val:.10g}:{unit})")
+                    m._redraw_label(kind, val, unit)
 
     def _has_signatures(self, data: bytes) -> bool:
         """True if a signature field holds a signature whose signed bytes are still those of the file `data`.
@@ -792,6 +831,18 @@ class Document(SheetOps, PageOps):
         need = fitz.PDF_PERM_ANNOTATE | fitz.PDF_PERM_MODIFY
         return self._allowed & need != need
 
+    def unlock(self, owner_password: str) -> bool:
+        """Lift the restriction with the owner password, as if the file had been opened with it. Unsaved changes stay.
+        False, with the document as it was, if `owner_password` is not the owner password."""
+        if not self.doc.authenticate(owner_password) & 4:   # bit 4: the owner password
+            # A failed try leaves MuPDF with a wrong key, so nothing decrypts. The password it opened with restores it.
+            self.doc.authenticate(self._password or "")
+            return False
+        self._allowed = -1
+        self._owner_pw = owner_password
+        self.save_as_required = False
+        return True
+
     def _encryption_kwargs(self) -> dict:
         """Arguments that protect a file written from this document the way the opened file was protected: the same
         user password and permissions, and the owner password if the user gave it (else a random one).
@@ -834,7 +885,8 @@ class Document(SheetOps, PageOps):
         default = st.get("default", Scale())
         self.unit_style, self.fraction, self.columns = st.get("style", "decimal"), st.get("fraction", 16), st.get("columns", [])
         legacy = st.get("legacy")
-        pages, self.viewports, seen = legacy if legacy else ({}, [], None)
+        pages, visual, seen = legacy if legacy else ({}, [], None)
+        self._viewports = [(p, self._pdf_rect(p, r), sc) for p, r, sc in visual if 0 <= p < len(self.doc)]
         self._vp_file = {}   # page xref -> the /VP viewports in the file, as pdfmeasure.page_viewports returns them
         for pno in range(len(self.doc)):
             vps = self._vp_file[self.doc.page_xref(pno)] = pdfmeasure.page_viewports(self.doc, pno)
@@ -842,13 +894,18 @@ class Document(SheetOps, PageOps):
                 continue
             if legacy:
                 self._import_legacy_viewports(pno, vps, pages, seen)
-                continue
-            page_scale, marked, rects = self._pdf_viewports(pno, vps)
-            if page_scale and not (marked and _same_scale(page_scale, default)):
-                pages[pno] = page_scale
-            self.viewports += [(pno, r, sc) for r, sc in rects]
+            else:
+                self._take_viewports(pno, vps, pages, default)
         self._vp_state = None   # the scales at the last _sync_viewports
         return default, pages
+
+    def _take_viewports(self, pno: int, vps, pages: dict, default: Scale):
+        """Add the /VP viewports `vps` of page `pno` to the page scales `pages` and to self._viewports. A page scale
+        marked as the default scale stays out of `pages` when it is `default`."""
+        page_scale, marked, rects = self._pdf_viewports(pno, vps)
+        if page_scale and not (marked and _same_scale(page_scale, default)):
+            pages[pno] = page_scale
+        self._viewports += [(pno, r, sc) for r, sc in rects]
 
     def _import_legacy_viewports(self, pno: int, vps, pages: dict, seen):
         """Merge the /VP viewports of one page into settings saved before OpenRevu wrote /VP itself. Those settings keep
@@ -862,28 +919,29 @@ class Document(SheetOps, PageOps):
         if page_scale and (newer or pno not in pages):
             pages[pno] = page_scale
         for r, sc in rects:
-            i = next((i for i, (p, r2, _) in enumerate(self.viewports) if p == pno and _same_rect(r, r2)), None)
+            i = next((i for i, (p, r2, _) in enumerate(self._viewports) if p == pno and _same_rect(r, r2)), None)
             if i is None:
-                self.viewports.append((pno, r, sc))
+                self._viewports.append((pno, r, sc))
             elif newer:
-                self.viewports[i] = (pno, r, sc)
+                self._viewports[i] = (pno, r, sc)
 
     def _pdf_viewports(self, pno: int, vps):
-        """(page scale or None, whether it is marked as the default scale, [(visual rect, scale)]) of the /VP
-        viewports `vps` of one page."""
+        """(page scale or None, whether it is marked as the default scale, [(rect in PDF user space, scale)]) of the
+        /VP viewports `vps` of one page."""
         page_scale, marked, rects = None, False, []
         page = self._page(pno)
-        for bbox, m, default in vps:
+        for bbox, m, default, named in vps:
             sc = _pdf_scale(m)
             if sc is None:
                 continue
             r = self._visual_rect(pno, bbox)
-            # Revu marks the page scale with a viewport the size of the visual page at the origin
-            if r.contains(page.rect) or _same_rect(bbox, page.rect):
+            # Revu marks the page scale with an unnamed viewport the size of the visual page at the origin, and names
+            # its detail viewports. Other programs may name neither, so an unnamed one over the whole page is the scale.
+            if not named and (r.contains(page.rect) or _same_rect(bbox, page.rect)):
                 if page_scale is None:
                     page_scale, marked = sc, default
             else:
-                rects.append((r, sc))
+                rects.append((bbox, sc))
         return page_scale, marked, rects
 
     # PDF user space (y up) <-> PyMuPDF unrotated space (y down, CropBox origin) <-> visual space
@@ -903,18 +961,18 @@ class Document(SheetOps, PageOps):
 
     def _wanted_viewports(self, pno: int, rects):
         """(page viewport or None, detail viewports) that the /VP of page `pno` should hold, each viewport as
-        pdfmeasure.page_viewports returns it. `rects` are the [(visual rect, scale)] viewports on the page. The page
-        scale is a viewport the size of the visual page at the origin, as Revu writes it. A page on the default scale
-        gets one too, marked as the default, unless the default was never calibrated."""
+        pdfmeasure.page_viewports returns it. `rects` are the [(rect in PDF user space, scale)] viewports on the page.
+        The page scale is a viewport the size of the visual page at the origin, as Revu writes it. A page on the
+        default scale gets one too, marked as the default, unless the default was never calibrated."""
         sc, default = self.page_scales.get(pno), False
         if sc is None and self.default_scale != Scale():
             sc, default = self.default_scale, True
-        page = (fitz.Rect(self._page(pno).rect), (sc.unit, sc.unit_per_pt), default) if sc else None
-        return page, [(self._pdf_rect(pno, r), (vs.unit, vs.unit_per_pt), False) for r, vs in rects]
+        page = (fitz.Rect(self._page(pno).rect), (sc.unit, sc.unit_per_pt), default, False) if sc else None
+        return page, [(r, (vs.unit, vs.unit_per_pt), False, True) for r, vs in rects]
 
     def _rects_by_page(self) -> dict:
         out: dict = {}
-        for p, r, sc in self.viewports:
+        for p, r, sc in self._viewports:
             out.setdefault(p, []).append((r, sc))
         return out
 
@@ -927,7 +985,7 @@ class Document(SheetOps, PageOps):
         is left as it is, so the /VP that Revu wrote stays untouched until the user changes a scale on that page.
         Skipped while the scales and the number of pages are as they were at the last sync; anything else that changes
         what a page's /VP should say (page geometry, replacing pages, undo) clears _vp_state."""
-        state = repr((self.default_scale, sorted(self.page_scales.items()), self.viewports, len(self.doc)))
+        state = repr((self.default_scale, sorted(self.page_scales.items()), self._viewports, len(self.doc)))
         if state == self._vp_state:
             return
         rects = self._rects_by_page()
@@ -1042,8 +1100,8 @@ class Document(SheetOps, PageOps):
         """Scale that applies at the centroid of pts: the innermost-last viewport containing it, else the page scale."""
         pts = list(pts)
         c = fitz.Point(sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-        for p, r, sc in reversed(self.viewports):
-            if p == pno and r.contains(c):
+        for p, r, sc in reversed(self._viewports):
+            if p == pno and self._visual_rect(p, r).contains(c):
                 return sc
         return self.scale_for(pno)
 
@@ -1054,11 +1112,17 @@ class Document(SheetOps, PageOps):
         if r.is_empty:
             raise ValueError("viewport must have an area")
         with self._operation("add viewport"):
-            self.viewports.append((pno, r, scale))
+            self._viewports.append((pno, self._pdf_rect(pno, r), scale))
 
     def remove_viewport(self, index: int):
         with self._operation("remove viewport"):
-            del self.viewports[index]
+            del self._viewports[index]
+
+    @property
+    def viewports(self) -> list:
+        """[(page, visual rect, scale)] of the viewports. They are kept in PDF user space, as in the page's /VP, so
+        rotating or cropping a page leaves each on the part of the drawing it was set on."""
+        return [(p, self._visual_rect(p, r), sc) for p, r, sc in self._viewports]
 
     def set_scale(self, scale: Scale, page: int | None = None, pages=None, reset_pages: bool = False):
         """Set the default scale, or the scale of one page / a list of pages.
@@ -1249,7 +1313,7 @@ class Document(SheetOps, PageOps):
         a = self._page(pno).add_freetext_annot(self._ru(pno, r), text, fontsize=10, text_color=color, fill_color=(1, 1, 1))
         a.set_info(title=self.author, subject="Label")
         a.update()
-        self.doc.xref_set_key(a.xref, PARENT_KEY, str(parent.xref))
+        self.doc.xref_set_key(a.xref, PARENT_KEY, f"{parent.xref} 0 R")
 
     @staticmethod
     def _centroid(pts):
@@ -1303,7 +1367,7 @@ class Document(SheetOps, PageOps):
         for c in cutouts:
             ca = self._page(pno).add_polygon_annot(self._tus(pno, c))
             self._finish(ca, (0.5, 0.5, 0.5), 1, "Cutout", fill=(1, 1, 1), opacity=0.8)
-            self.doc.xref_set_key(ca.xref, PARENT_KEY, str(a.xref))
+            self.doc.xref_set_key(ca.xref, PARENT_KEY, f"{a.xref} 0 R")
         if label:
             self._label(pno, self._centroid(pts), txt, color, a)
         return a, v
@@ -1432,7 +1496,7 @@ class Document(SheetOps, PageOps):
         return out
 
     def export_csv(self, path):
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["page", "type", "subject", "author", "status", "comment", "replies", "measure", "value", "unit"]
                        + [c["name"] for c in self.columns])
@@ -1441,30 +1505,41 @@ class Document(SheetOps, PageOps):
                 cv = m.custom()
                 w.writerow([m.page_no + 1, m.kind, m.subject, m.author, m.status, m.comment,
                             " | ".join(f"{a}: {t}" for a, t in m.replies()),
-                            r[0] if r else "", f"{r[1]:.4f}" if r else "", r[2] if r else ""]
+                            r[0] if r else "", f"{r[1]:.4f}" if r else "", unit_label(r[0], r[2]) if r else ""]
                            + [cv.get(c["name"], "") for c in self.columns])
 
     def export_summary_csv(self, path):
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["subject", "measure", "items", "total", "unit"])
             for (s, k, u), (n, t) in sorted(self.takeoff_by_subject().items()):
-                w.writerow([s, k, n, f"{t:.4f}", u])
+                w.writerow([s, k, n, f"{t:.4f}", unit_label(k, u)])
 
     def render(self, pno, zoom=1.0, clip=None) -> fitz.Pixmap:
         return self._page(pno).get_pixmap(matrix=fitz.Matrix(zoom, zoom), annots=True, clip=clip)
 
+    def recovered_from(self, path: str | None, disk: tuple[int, int] | None) -> None:
+        """This document was restored from a crash snapshot of the file at `path`, whose (modification time in ns,
+        size) was `disk` when the document last read or wrote it (None: not known). It has no file of its own until
+        saved. Saving it back to `path` is checked for changes by another program as an in-place save is."""
+        self.path, self.suggested_path, self._disk = None, path, disk
+        self.modified = True
+
     def save(self, path=None, force=False, **opts):
         """Save (to `path`, or in place). A document opened with a password stays encrypted with it.
-        An in-place save raises FileChangedError if another program changed the file since it was opened or last
-        saved; `force=True` overwrites it anyway. A file deleted meanwhile is simply written again."""
+        A save over the file the document came from (its own, or a recovered document's original) raises
+        FileChangedError if another program changed that file since it was opened or last saved; `force=True`
+        overwrites it anyway. A file deleted meanwhile is simply written again."""
         path = path or self.path
         if path is None:
             raise ValueError("no path")
         in_place = self.path is not None and same_file(path, self.path)
-        if in_place and not force:
+        origin = self.path or self.suggested_path
+        if origin and same_file(path, origin) and not force:
             now = _disk_state(path)
             if now is not None and self._disk is not None and now != self._disk:
+                if self._own_copy and self._own_copy[1] == now:
+                    raise FileChangedError(self._own_copy[0], own_write=self._own_copy[0])
                 raise FileChangedError(f"The file was changed by another program since you opened it: {path}")
         self._store_scales()
         kw = {"garbage": 3, "deflate": True, **opts}
@@ -1478,7 +1553,17 @@ class Document(SheetOps, PageOps):
             self.path = path
             self.save_as_required = False   # the new file is the user's own copy
         self._disk = _disk_state(path)
+        self._own_copy = None
+        self.signed = False
         self.modified = False
+
+    def _wrote_copy(self, path, copy: str, document: str):
+        """A copy of this document was written to `path`. If that is the document's own file, the next in-place save
+        stops (see save) and tells the user it would replace `copy` with `document`."""
+        if self.path and same_file(path, self.path):
+            self.signed = False
+            self._own_copy = (f"You replaced this file with {copy}. Saving overwrites it with {document}.",
+                              _disk_state(path))
 
 
 def same_file(a, b) -> bool:
