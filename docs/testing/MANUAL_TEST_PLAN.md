@@ -52,7 +52,7 @@ Optional programs (tests that need them say so):
 | `plan_v1.pdf` | 3 sheets: **A-101** and **A-102** (two rooms and a corridor, a 2 ft x 2 ft column, a dimension line) and **S-201** (text only) |
 | `plan_v2.pdf` | A later issue: S-201, A-101 (changed), A-103 (new). A-102 is gone. |
 | `protected.pdf` | A copy of plan_v1. The password is `test123`. |
-| `restricted.pdf` | A copy of plan_v1 that opens without a password but allows printing only (no markups, no changes) |
+| `restricted.pdf` | A copy of plan_v1 that opens without a password but allows printing only (no markups, no changes). Its owner password is `owner-restricted` |
 | `scanned.pdf` | A page that is only a picture of the text `INVOICE TOTAL 4500` |
 | `rotated.pdf` | A sheet with a 90 degree page rotation |
 | `many_pages.pdf` | 60 sheets, for speed |
@@ -225,7 +225,9 @@ right: it must use 1 in = 4 ft. Compare the Markups List and the **Measurements*
 Length Measurements (60', 30', 4', 1'-8"), the two Polylength Measurements (108'-3 1/2", 36'-1"), the Area Measurement (471.48 sq ft)
 and one Count Measurement of 7 must match. Change the page scale, save, close and open the file again: your scale must stay.
 Resize the 60' length a little: its value must stay near 60', because it keeps its own Revu scale. Then calibrate the
-saved file again in Revu at a new scale and open it in OpenRevu: expect the new Revu scale.
+saved file again in Revu at a new scale and open it in OpenRevu: expect the new Revu scale. Last, open `plan_v1.pdf` and insert
+`RevuTest.pdf` before page 1 (**Document > Insert pages from PDF…**). Expect the status bar on the new page 1 to show
+`Scale: 1 in = 8 ft (viewports on page)`, and the same after you save, close and open the file again.
 
 **T28b OpenRevu scales and measurements in Revu.** Needs Bluebeam Revu. Open a blank sheet in OpenRevu. Set the default scale to
 1/8" = 1'-0" and give page 2 (if any) its own scale of 1/4" = 1'-0". Add a viewport at 1" = 10'. Draw a length, a polylength and an
@@ -234,7 +236,9 @@ scales and the viewport. Expect the Markups List to show the lengths and the are
 within 0.1%. Perimeters, volumes, counts, diameters, angles and areas with cut-outs stay plain shapes in Revu. Then in OpenRevu,
 recalibrate the page and resize one length: Revu must show the new OpenRevu value. Delete the viewport in Revu, save, and open the file
 in OpenRevu: the viewport must be gone, and the length that was inside it must show the value Revu now gives it (Revu measures it
-again at the page scale).
+again at the page scale), both in the Markups List and on its label on the page. The tab title has no `*`. Save, and open the file
+again: the label keeps the new value. Without Revu, open `tests/data/revu/OpenRevuRoundTrip_revu.pdf` from the repository: the label
+of VL1 on page 1 must read `8.00 ft`, like its value in the Markups List.
 
 **T29 Resize a measurement.** Select an area and drag its corner handle. Expect the label and value to change. Resize an angle.
 A **Count** marker must refuse to resize and say why.
@@ -242,11 +246,11 @@ A **Count** marker must refuse to resize and say why.
 ### E. Sheets and revisions
 
 **T30 Sheets panel.** Open `plan_v1.pdf`. Open the **Sheets** tab (fifth icon on the left).
-Expect three rows: `A-101`, `A-102`, `S-201`, with titles. Edit a title and a discipline (double-click the cell). Try to give a sheet a number
+Expect three rows: `A-101`, `A-102`, `S-201`, with titles. Edit a title and a discipline (double-click the cell). Give a sheet a new number: its title stays. Try to give a sheet a number
 that another sheet already has: expect a clear message and the old value back.
 
 **T31 Revisions.** Select two rows (Ctrl+click). Click **Revision**. Enter `A`, a description, and a date such as `2026-01-15`.
-Expect `A` in the *Rev* column of both. Point at the Rev cell: a tooltip lists the history. Try the same revision name again:
+Expect `A` in the *Rev* column of both, and both titles unchanged. Point at the Rev cell: a tooltip lists the history. Try the same revision name again:
 expect a refusal. Try a bad date.
 
 **T32 Index.** Click **Index**. Expect a new first page "Sheet Index" with a table. Click a row on that page with the Pan tool:
@@ -265,6 +269,8 @@ a PDF with red and blue marks. **Save report (CSV)…** works. Repeat with **By 
 
 **T35 Page operations.** **Document** menu: insert a blank page, delete a page, rotate pages (`1-2`, 90), move a page, crop a page
 (type four numbers), extract pages, split. Check each result. The thumbnails and the page count must follow. Ctrl+Z after each.
+Select a markup on page 3, then delete page 1 and move page 2 to position 1: the markup stays selected on its new page. Delete its own
+page: the selection goes.
 
 **T36 Header, watermark, numbers.** Add a header/footer with `Page {page} of {pages}`, a text watermark `DRAFT`, and Bates numbers.
 Expect them on every page, upright, also on `rotated.pdf`.
@@ -331,6 +337,8 @@ PDF/A, Compare overlay and Markup Summary ask the same way.
 **T48 Autosave and recovery.** Start the program with `OPENREVU_AUTOSAVE_SECONDS=5 openrevu`. Open a file, add two markups, wait 10 seconds.
 Kill the program hard (`kill -9 <pid>`, or end the task). Start it again. Expect a question: "OpenRevu closed unexpectedly last time…".
 Choose **Recover**. Expect a tab named `<file> (recovered)` with your markups. Press Ctrl+S: it asks for a file name (it must not overwrite the original silently).
+Before saving, wait 10 seconds, kill it again and restart: **Recover** again still gives `<file> (recovered)`, and
+Ctrl+S starts the file dialog at the original file.
 With a large file (a few hundred MB) and the 5-second interval, keep drawing and panning for 30 seconds: no pause longer than
 the snapshot itself, and no autosave starts while a mouse button is held down during a drag. Close the tab and choose
 **Discard**, then quit: the recovery folder is empty, and the next start asks nothing.
@@ -347,6 +355,15 @@ label at the right of the status bar; point at it to read why. Switch to another
 Save as `restricted_copy.pdf`. The original `restricted.pdf` must be unchanged. Add another markup and press Ctrl+S: it saves
 `restricted_copy.pdf` without asking again. Open `restricted_copy.pdf` in a different PDF viewer and look at its security
 properties: it is still encrypted and still allows printing only.
+If Ghostscript is installed, choose **File > Export as PDF/A…** on `restricted.pdf`. The result message ends with a warning
+that the PDF/A copy does not keep this file's restrictions on printing, editing and copying.
+
+**T51b Owner password.** Open `restricted.pdf` and add a markup. Click the orange **This PDF restricts editing** label.
+Expect a password prompt titled "Owner password". Type `wrong` and press OK. Expect "That is not the owner password",
+and the label and the markup stay. Choose **File > Enter owner password…** and type `owner-restricted`. Expect the label
+to go away and **File > Enter owner password…** to turn grey; the markup is still there. Press Ctrl+S: it saves
+`restricted.pdf` in place, without a file dialog. Open `restricted.pdf` in a different PDF viewer: it shows the markup, is
+still encrypted, and still allows printing only.
 
 **T52 File changed by another program.** Copy `plan_v1.pdf` to `shared.pdf` and open `shared.pdf`. Add a markup. In a
 different PDF editor, change `shared.pdf` (add a comment or a page) and save it there. Back in OpenRevu, press Ctrl+S.
@@ -356,6 +373,10 @@ opens; the copy gets your markup, and `shared.pdf` keeps the other editor's chan
 change the file in the other editor once more, press Ctrl+S and choose **Overwrite**: the file now has your markup and not
 the other editor's change. Add another markup and press Ctrl+S: it saves without asking. Close the tab with unsaved changes
 after another outside change, choose **Save**, then **Cancel** in the warning: the tab stays open.
+Recovered work: as in T48, open `shared.pdf`, add a markup, wait for an autosave and kill the program. Change
+`shared.pdf` in the other editor. Start OpenRevu, choose **Recover**, press Ctrl+S and accept `shared.pdf` in the file
+dialog: expect the same warning after the dialog's "Replace?" question. If `shared.pdf` was deleted instead, it is
+written without the warning.
 
 Open `shared.pdf` again and add a markup. Choose **File > Save encrypted copy…**, give a password, and pick `shared.pdf`
 itself. Press Ctrl+S. Expect the same three buttons, with the text "You replaced this file with an encrypted copy. Saving
