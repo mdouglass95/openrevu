@@ -49,3 +49,6 @@ Thumbs.db
 
 # Verification runs (.claude/skills/verify): scratch work and kept evidence
 .verify/
+
+# Agent worktrees created by Claude Code
+.claude/worktrees/
