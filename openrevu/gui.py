@@ -407,6 +407,26 @@ class Main(DocumentOps, W.QMainWindow):
     def _build_panels(self):
         # ---- left: Thumbnails, Bookmarks, Search, Layers
         self.left_tabs = self._side_tabs()
+        self._build_thumbs_panel()
+        self._build_bookmarks_panel()
+        self._build_search_panel()
+        self._build_layers_panel()
+        self._build_sheets_panel()
+        self.left_tabs.currentChanged.connect(lambda _i: self.refresh_sheets())
+        self.left_dock = self._dock("Panels", self.left_tabs, QtCore.Qt.LeftDockWidgetArea)
+
+        # ---- right: Properties, Tool Chest, Measurements
+        self.right_tabs = self._side_tabs()
+        self._build_properties_panel()
+        self._build_chest_panel()
+        self._build_measurements_panel()
+        self.right_dock = self._dock("Properties and Tools", self.right_tabs, QtCore.Qt.RightDockWidgetArea)
+
+        self._build_markups_list()
+        self.resizeDocks([self.left_dock, self.right_dock], [230, 290], QtCore.Qt.Horizontal)
+        self.resizeDocks([self.d_markups], [190], QtCore.Qt.Vertical)
+
+    def _build_thumbs_panel(self):
         self.thumbs = W.QListWidget(viewMode=W.QListView.IconMode, iconSize=QtCore.QSize(100, 100),
                                     gridSize=QtCore.QSize(108, 128), resizeMode=W.QListView.Adjust,
                                     movement=W.QListView.Static, wordWrap=True)
@@ -416,6 +436,7 @@ class Main(DocumentOps, W.QMainWindow):
         self.thumbs.customContextMenuRequested.connect(self._thumb_menu)
         self._add_panel(self.left_tabs, self.thumbs, "Thumbnails", "thumbnails")
 
+    def _build_bookmarks_panel(self):
         bw = W.QWidget()
         bl = W.QVBoxLayout(bw)
         self.toc = W.QTreeWidget(headerHidden=True)
@@ -432,6 +453,7 @@ class Main(DocumentOps, W.QMainWindow):
         bl.addLayout(row)
         self._add_panel(self.left_tabs, bw, "Bookmarks", "bookmark")
 
+    def _build_search_panel(self):
         sw = W.QWidget()
         sl = W.QVBoxLayout(sw)
         self.search_edit = W.QLineEdit(placeholderText="Search text, then press Enter")
@@ -442,6 +464,7 @@ class Main(DocumentOps, W.QMainWindow):
         sl.addWidget(self.search_list)
         self._add_panel(self.left_tabs, sw, "Search", "search")
 
+    def _build_layers_panel(self):
         lw = W.QWidget()
         ll = W.QVBoxLayout(lw)
         self.layer_list = W.QListWidget()
@@ -449,6 +472,8 @@ class Main(DocumentOps, W.QMainWindow):
         ll.addWidget(W.QLabel("Tick a layer to show it."))
         ll.addWidget(self.layer_list)
         self._add_panel(self.left_tabs, lw, "Layers", "layers")
+
+    def _build_sheets_panel(self):
         shw = W.QWidget()
         shl = W.QVBoxLayout(shw)
         self.sheets_table = W.QTableWidget(0, 5)
@@ -475,11 +500,8 @@ class Main(DocumentOps, W.QMainWindow):
         bexp.clicked.connect(self.export_sheet_csv)
         shl.addWidget(bexp)
         self._add_panel(self.left_tabs, shw, "Sheets", "sheets")
-        self.left_tabs.currentChanged.connect(lambda _i: self.refresh_sheets())
-        self.left_dock = self._dock("Panels", self.left_tabs, QtCore.Qt.LeftDockWidgetArea)
 
-        # ---- right: Properties, Tool Chest, Measurements
-        self.right_tabs = self._side_tabs()
+    def _build_properties_panel(self):
         pw = W.QWidget()
         pouter = W.QVBoxLayout(pw)
         pform = W.QWidget()
@@ -511,6 +533,7 @@ class Main(DocumentOps, W.QMainWindow):
         self.p_reply.returnPressed.connect(self._add_reply)
         self._add_panel(self.right_tabs, pw, "Properties", "properties")
 
+    def _build_chest_panel(self):
         self.chest_tree = W.QTreeWidget(headerHidden=True, iconSize=QtCore.QSize(20, 20))
         self.chest_tree.itemClicked.connect(self._chest_clicked)
         cw = W.QWidget()
@@ -527,6 +550,7 @@ class Main(DocumentOps, W.QMainWindow):
         self._add_panel(self.right_tabs, cw, "Tool Chest", "toolchest")
         self._refresh_chest()
 
+    def _build_measurements_panel(self):
         mw = W.QWidget()
         ml = W.QVBoxLayout(mw)
         self.scale_lbl = W.QLabel()
@@ -550,9 +574,8 @@ class Main(DocumentOps, W.QMainWindow):
         b.clicked.connect(lambda: self._export("summary"))
         ml.addWidget(b)
         self._add_panel(self.right_tabs, mw, "Measurements", "measure")
-        self.right_dock = self._dock("Properties and Tools", self.right_tabs, QtCore.Qt.RightDockWidgetArea)
 
-        # ---- bottom: Markups List
+    def _build_markups_list(self):
         mkw = W.QWidget()
         mkl = W.QVBoxLayout(mkw)
         frow = W.QHBoxLayout()
@@ -591,8 +614,6 @@ class Main(DocumentOps, W.QMainWindow):
         for dock in (self.d_markups, self.right_dock):
             dock.visibilityChanged.connect(self._refresh_markups_if_stale)
         self.right_tabs.currentChanged.connect(self._refresh_markups_if_stale)
-        self.resizeDocks([self.left_dock, self.right_dock], [230, 290], QtCore.Qt.Horizontal)
-        self.resizeDocks([self.d_markups], [190], QtCore.Qt.Vertical)
 
     def set_theme(self, name: str):
         """Switch the whole window to a theme and remember the choice for the next start."""
@@ -742,8 +763,11 @@ class Main(DocumentOps, W.QMainWindow):
         self.tool_actions: dict[str, W.QAction] = {}
         self.group_buttons: dict[str, W.QToolButton] = {}
         self.tool_to_group: dict[str, str] = {}
-        st = self.style()
+        self._build_main_toolbar()
+        self.addToolBarBreak()
+        self._build_properties_bar()
 
+    def _build_main_toolbar(self):
         tb = self.addToolBar("Main")
         tb.setObjectName("Main")
         tb.setMovable(False)
@@ -820,8 +844,7 @@ class Main(DocumentOps, W.QMainWindow):
         nx.triggered.connect(lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1))
         self.page_spin.editingFinished.connect(lambda: self.cv and self.cv.goto_page(self.page_spin.value() - 1))
 
-        # ---- Properties toolbar (second row)
-        self.addToolBarBreak()
+    def _build_properties_bar(self):
         pt = self.addToolBar("Properties")
         self.props_bar = pt
         pt.setObjectName("PropertiesBar")
