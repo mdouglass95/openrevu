@@ -333,6 +333,9 @@ In that tab add a markup, press Ctrl+S, choose **Save anyway**: the file is over
 Open a fresh copy of `signed.pdf`. Choose **File > Optimize / compress copy…** and pick `signed.pdf` itself: expect the same
 warning. **Save As…** opens the file dialog again; **Cancel** writes nothing. Save encrypted copy, Save As, Extract pages,
 PDF/A, Compare overlay and Markup Summary ask the same way.
+Open a fresh copy of `signed.pdf`. Choose **File > Optimize / compress copy…**, pick `signed.pdf` itself and choose
+**Save anyway**. Add a markup and press Ctrl+S: no signature warning, only "You replaced this file with an optimized copy…".
+Save encrypted copy and PDF/A behave the same way.
 
 **T48 Autosave and recovery.** Start the program with `OPENREVU_AUTOSAVE_SECONDS=5 openrevu`. Open a file, add two markups, wait 10 seconds.
 Kill the program hard (`kill -9 <pid>`, or end the task). Start it again. Expect a question: "OpenRevu closed unexpectedly last time…".
@@ -377,6 +380,13 @@ Recovered work: as in T48, open `shared.pdf`, add a markup, wait for an autosave
 `shared.pdf` in the other editor. Start OpenRevu, choose **Recover**, press Ctrl+S and accept `shared.pdf` in the file
 dialog: expect the same warning after the dialog's "Replace?" question. If `shared.pdf` was deleted instead, it is
 written without the warning.
+
+Open `shared.pdf` again and add a markup. Choose **File > Save encrypted copy…**, give a password, and pick `shared.pdf`
+itself. Press Ctrl+S. Expect the same three buttons, with the text "You replaced this file with an encrypted copy. Saving
+overwrites it with the open, unencrypted document." **Cancel**: `shared.pdf` still asks for the password when you open it
+in another viewer. Do the same with **Optimize / compress copy…** ("…with an optimized copy…") and **Export as PDF/A…**
+("…with a PDF/A copy…"). After one of these copies, change `shared.pdf` in the other editor and press Ctrl+S: the
+warning says again that another program changed the file.
 
 Open `shared.pdf` again and add a markup. Choose **File > Save encrypted copy…**, give a password, and pick `shared.pdf`
 itself. Press Ctrl+S. Expect the same three buttons, with the text "You replaced this file with an encrypted copy. Saving
