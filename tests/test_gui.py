@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("PyQt5")
 from PyQt5 import QtCore, QtGui, QtTest, QtWidgets
 
-from openrevu import pdfa
+from openrevu import pdfa, theme
 from openrevu.core import Document
 from openrevu.gui import Main, parse_pages
 
@@ -1009,3 +1009,50 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
     assert calls == [1]
     w.left_dock.hide(); calls.clear(); w._after_change()
     assert calls == []
+
+
+# ---------- look: theme tokens, compact density (issue #96) ----------
+
+@pytest.fixture
+def default_theme_after(app):
+    yield
+    theme.apply(app, theme.DEFAULT)
+
+
+def test_tool_group_buttons_are_icon_only_and_narrow(win):
+    assert win.group_buttons
+    for title, btn in win.group_buttons.items():
+        assert btn.toolButtonStyle() == QtCore.Qt.ToolButtonIconOnly, title
+        assert btn.sizeHint().width() < 60, f"{title} button is {btn.sizeHint().width()} px wide"
+
+
+def test_main_toolbar_uses_16_px_icons_in_compact_buttons(win):
+    tb = win.findChild(QtWidgets.QToolBar, "Main")
+    assert tb.iconSize() == QtCore.QSize(16, 16)
+    assert tb.widgetForAction(win.tool_actions["Select"]).sizeHint().height() <= 26
+
+
+def test_the_application_font_is_the_theme_size(win, app):
+    assert app.font().pointSizeF() == theme.FONT_PT == 9
+
+
+def test_switching_theme_changes_the_palette_and_survives_a_restart(win, app, default_theme_after):
+    from openrevu.gui import Prefs
+    assert win.palette().window().color().name() == theme.DARK.window      # dark is the default
+    prefs = Prefs()
+    w = Main(prefs=prefs)
+    w.set_theme("light")
+    assert w.palette().window().color().name() == theme.LIGHT.window
+    assert prefs.get("theme") == "light"
+    theme.apply(app, "dark")                                               # a new process starts dark
+    again = Main(prefs=prefs)
+    assert again.palette().window().color().name() == theme.LIGHT.window
+    assert again.theme_actions["light"].isChecked() and not again.theme_actions["dark"].isChecked()
+
+
+def test_view_menu_theme_action_switches_the_window_live(win, app, default_theme_after):
+    win.theme_actions["light"].trigger()
+    app.processEvents()
+    assert win.palette().window().color().name() == theme.LIGHT.window
+    assert win.cv.backgroundBrush().color().name() == theme.LIGHT.canvas
+    assert win.btn_stroke.styleSheet().count(theme.LIGHT.border) == 1      # the swatch border follows the theme
