@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import atexit
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -221,12 +222,6 @@ def stylesheet(t: Tokens) -> str:
     return STYLESHEET.substitute(tokens, assets=_assets_for(t).as_posix(), row=f"{ROW_PX}px")
 
 
-class Combo(W.QComboBox):
-    """A combo box whose popup rows follow the stylesheet: item height and padding need a styled delegate."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.setItemDelegate(W.QStyledItemDelegate(self))
 
 
 class _Style(W.QProxyStyle):
@@ -250,8 +245,13 @@ class _Style(W.QProxyStyle):
         return super().pixelMetric(metric, option, widget)
 
 
-class _AltWatcher(QtCore.QObject):
-    """Tracks the Alt key for _Style and repaints the menus when it changes."""
+class _AppFilter(QtCore.QObject):
+    """Application-wide hooks that the stylesheet cannot express.
+
+    - Every plain QComboBox, including the ones QInputDialog builds, gets a styled delegate so its popup rows follow
+      the stylesheet's padding and height.
+    - Alt drives _Style's mnemonic underlines: on while Alt is held, kept while a menu opened from the keyboard is
+      open or the menu bar has keyboard focus, off when that ends, on a mouse click, or when the application loses focus."""
 
     def __init__(self, style: _Style):
         super().__init__()
@@ -259,25 +259,51 @@ class _AltWatcher(QtCore.QObject):
 
     def eventFilter(self, obj, ev):
         kind = ev.type()
-        if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
-            held = kind == QtCore.QEvent.KeyPress and ev.key() == QtCore.Qt.Key_Alt
-        elif kind == QtCore.QEvent.ApplicationDeactivate:
-            held = False
-        else:
-            return False
-        if held != self.style.alt_held:
-            self.style.alt_held = held
-            for w in W.QApplication.topLevelWidgets():
-                if w.isVisible():
-                    for bar in w.findChildren(W.QMenuBar):
-                        bar.update()
-                    if isinstance(w, W.QMenu):
-                        w.update()
+        if kind == QtCore.QEvent.Polish and isinstance(obj, W.QComboBox) and obj.metaObject().className() == "QComboBox":
+            obj.setItemDelegate(W.QStyledItemDelegate(obj))
+        elif kind == QtCore.QEvent.KeyPress:
+            if ev.key() == QtCore.Qt.Key_Alt or ev.modifiers() & QtCore.Qt.AltModifier:
+                self._show(True)
+            else:
+                QtCore.QTimer.singleShot(0, self._settle)  # Esc or an item key may end the menu session
+        elif kind == QtCore.QEvent.KeyRelease and ev.key() == QtCore.Qt.Key_Alt:
+            QtCore.QTimer.singleShot(0, self._settle)      # after Qt has opened or focused any menu for this key
+        elif kind == QtCore.QEvent.Hide and isinstance(obj, W.QMenu):
+            QtCore.QTimer.singleShot(0, self._settle)
+        elif kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.ApplicationDeactivate):
+            self._show(False)
         return False
+
+    @staticmethod
+    def _menu_open() -> bool:
+        return (isinstance(W.QApplication.activePopupWidget(), W.QMenu)
+                or isinstance(W.QApplication.focusWidget(), W.QMenuBar))
+
+    def _settle(self):
+        if self.style.alt_held and not self._menu_open():
+            self._show(False)
+
+    def _show(self, on: bool):
+        if on == self.style.alt_held:
+            return
+        self.style.alt_held = on
+        for w in W.QApplication.topLevelWidgets():
+            if w.isVisible():
+                for bar in w.findChildren(W.QMenuBar):
+                    bar.update()
+                if isinstance(w, W.QMenu):
+                    w.update()
+
+
+def platform_defaults(app: W.QApplication) -> None:
+    """macOS draws menus natively, without the stylesheet, so theme-coloured icons can vanish there; Mac menus
+    carry no icons anyway."""
+    if sys.platform == "darwin":
+        app.setAttribute(QtCore.Qt.AA_DontShowIconsInMenus, True)
 
 
 _style: _Style | None = None          # module-level references keep the Python objects alive while Qt uses them
-_alt_watcher: _AltWatcher | None = None
+_app_filter: _AppFilter | None = None
 
 
 def apply(app: W.QApplication, name: str = DEFAULT) -> Tokens:
@@ -285,11 +311,12 @@ def apply(app: W.QApplication, name: str = DEFAULT) -> Tokens:
     global _current
     t = THEMES.get(name, THEMES[DEFAULT])
     if not app.property("openrevu-style"):        # app.style() is a stylesheet wrapper once one is set
-        global _style, _alt_watcher
+        global _style, _app_filter
         _style = _Style()
         app.setStyle(_style)
-        _alt_watcher = _AltWatcher(_style)
-        app.installEventFilter(_alt_watcher)
+        _app_filter = _AppFilter(_style)
+        app.installEventFilter(_app_filter)
+        platform_defaults(app)
         app.setProperty("openrevu-style", True)
     if t is _current and app.property("openrevu-theme") == t.name:
         return t

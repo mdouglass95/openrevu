@@ -492,7 +492,7 @@ class Main(DocumentOps, W.QMainWindow):
         pouter.addStretch(1)
         self.p_subject = W.QLineEdit()
         self.p_comment = W.QPlainTextEdit(maximumHeight=80)
-        self.p_status = theme.Combo()
+        self.p_status = W.QComboBox()
         self.p_status.addItems([s or "(none)" for s in STATUSES])
         self.p_replies = W.QListWidget(maximumHeight=110)
         self.p_reply = W.QLineEdit(placeholderText="Write a reply, then press Enter")
@@ -560,7 +560,7 @@ class Main(DocumentOps, W.QMainWindow):
         mkl = W.QVBoxLayout(mkw)
         frow = W.QHBoxLayout()
         self.mk_filter = W.QLineEdit(placeholderText="Filter markups…")
-        self.mk_status = theme.Combo()
+        self.mk_status = W.QComboBox()
         self.mk_status.addItems(["Any status"] + [s or "(none)" for s in STATUSES])
         self.totals = W.QLabel()
         frow.addWidget(self.mk_filter, 2)
@@ -800,7 +800,7 @@ class Main(DocumentOps, W.QMainWindow):
         zo = tb.addAction(tool_icon("zoom-out"), "Zoom out")
         zo.setToolTip("Zoom out (Ctrl+-)")
         zo.triggered.connect(lambda: self.cv and self.cv.set_zoom(self.cv.zoom / 1.25))
-        self.zoom_box = theme.Combo(editable=True)
+        self.zoom_box = W.QComboBox(editable=True)
         self.zoom_box.setFixedWidth(84)
         self.zoom_box.addItems([f"{z}%" for z in ZOOMS])
         self.zoom_box.setCurrentText("100%")
@@ -866,7 +866,7 @@ class Main(DocumentOps, W.QMainWindow):
         pt.addSeparator()
         # tool options, shown only when relevant
         self.opt_stamp_lbl = W.QLabel(" Stamp ")
-        self.w_stamp = theme.Combo(editable=True)
+        self.w_stamp = W.QComboBox(editable=True)
         self.w_stamp.addItems(STAMPS)
         self.opt_group_lbl = W.QLabel(" Count group ")
         self.w_group = W.QLineEdit("Count")
@@ -1645,7 +1645,7 @@ class Main(DocumentOps, W.QMainWindow):
         self.p_custom_editors = {}
         for col in cols:
             if col["type"] == "choice":
-                ed = theme.Combo()
+                ed = W.QComboBox()
                 ed.addItems([""] + col["choices"])
                 ed.activated.connect(lambda _i, n=col["name"], e=ed: self._commit_custom(n, e.currentText()))
             else:

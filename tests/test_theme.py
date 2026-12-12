@@ -71,8 +71,9 @@ def test_apply_twice_does_not_rebuild_the_stylesheet(app, monkeypatch):
 
 
 def test_combo_popup_rows_follow_the_stylesheet_row_height(app):
+    """Every plain combo box, including the ones QInputDialog builds itself, gets the styled rows."""
     theme.apply(app, "dark")
-    box = theme.Combo()
+    box = QtWidgets.QComboBox()
     box.addItems(["a", "b", "c"])
     box.show()
     box.showPopup()
@@ -108,4 +109,43 @@ def test_mnemonics_are_underlined_only_while_alt_is_held(app):
     key(QtCore.QEvent.KeyPress)
     assert underlined()
     key(QtCore.QEvent.KeyRelease)
+    app.processEvents()
     assert not underlined()
+
+
+def test_mnemonics_stay_underlined_in_a_menu_opened_with_alt(app):
+    """Alt+F opens File; releasing Alt must not hide which letter picks which item."""
+    from PyQt5.QtTest import QTest
+    theme.apply(app, "dark")
+    win = QtWidgets.QMainWindow()
+    win.menuBar().addMenu("&File").addAction("&Open")
+    win.setCentralWidget(QtWidgets.QTextEdit())    # takes focus back when the menu closes, as the canvas does
+    win.show()
+    app.processEvents()
+
+    def underlined():
+        return bool(app.style().styleHint(QtWidgets.QStyle.SH_UnderlineShortcut))
+
+    QTest.keyPress(win, QtCore.Qt.Key_Alt)
+    QTest.keyPress(win, QtCore.Qt.Key_F, QtCore.Qt.AltModifier)
+    app.processEvents()
+    menu = app.activePopupWidget()
+    assert isinstance(menu, QtWidgets.QMenu)
+    QTest.keyRelease(menu, QtCore.Qt.Key_Alt)
+    app.processEvents()
+    assert underlined()
+    QTest.keyClick(menu, QtCore.Qt.Key_O)          # choose Open: the menu closes and the underlines go
+    app.processEvents()
+    app.processEvents()
+    assert not underlined()
+    win.close()
+
+
+def test_menus_carry_no_icons_on_macos(app, monkeypatch):
+    """macOS draws menus natively, without the stylesheet: near-white dark-theme icons would vanish on a light menu."""
+    monkeypatch.setattr(theme.sys, "platform", "darwin")
+    theme.platform_defaults(app)
+    try:
+        assert app.testAttribute(QtCore.Qt.AA_DontShowIconsInMenus)
+    finally:
+        app.setAttribute(QtCore.Qt.AA_DontShowIconsInMenus, False)
