@@ -85,7 +85,7 @@ The window follows the Revu workflow.
 |---|---|
 | **Start page** | Shows when no file is open. Use it to open a file or pick a recent file. |
 | **Toolbar** | Open, save, undo, redo, Select, Pan, tool groups, zoom, and page buttons. |
-| **Tool groups** | **Shapes**, **Text & Review**, **Stamp & Sign**, and **Measure**. Each button remembers the last tool that you used. Click the arrow to see all tools in the group. |
+| **Tool groups** | **Shapes**, **Text & Review**, **Stamp & Sign**, and **Measure**. Each button remembers the last tool that you used. Click the small chevron beside it to see all tools in the group. |
 | **Properties toolbar** | Line colour, fill colour, width, and opacity. It changes the selected markup. If no markup is selected, it sets the values for new markups. |
 | **Left panel** | Thumbnails, Bookmarks, Search, and Layers. |
 | **Right panel** | Properties, Tool Chest, and Measurements. |
@@ -93,6 +93,8 @@ The window follows the Revu workflow.
 | **Status bar** | Shows the scale of the page, the page number, and the zoom. |
 
 Point to an icon to see its name and shortcut.
+
+The window is dark by default. Use **View > Theme** to switch to the light theme. OpenRevu remembers your choice.
 
 ## Basic use
 

@@ -70,14 +70,15 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Part | Where | What it has |
 |---|---|---|
 | Menu bar | top | File, Edit, View, Document, Measure, Sign, Help |
-| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons |
-| Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is a button with a small arrow. The button shows the last tool you used. The arrow opens the list. |
+| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons. The checked tool has a quiet fill, no border. |
+| Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
 | Properties toolbar | second row | line colour, fill colour, Width, Opacity, a pin ("Keep tool"). Extra boxes appear for Stamp, Count, and Volume. |
 | Left panel | left | five icon tabs (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets** |
 | Right panel | right | three icon tabs: **Properties, Tool Chest, Measurements** |
 | Markups List | bottom | a table of all markups |
 | Status bar | bottom | a message, then the page scale, the page number, and the zoom |
 | Start page | centre, when no file is open | Open, New from images, recent files |
+| Theme | View > Theme | **Dark** (the default) or **Light**. The change applies at once, and the choice is remembered at the next start. |
 
 Tool keys (when the page has focus): **V** select, **H** pan, **R** rectangle, **E** ellipse, **L** line, **A** arrow,
 **Y** polyline, **C** cloud, **P** pen, **T** text, **O** callout, **N** note, **I** highlight, **S** stamp,
@@ -410,6 +411,12 @@ Answer these as a person would. Write a sentence for each.
 6. Try making the window small (1100 x 700). Does it stay usable?
 7. If you have a high-resolution screen: are the page and the icons sharp?
 8. What would a Bluebeam Revu user miss first?
+9. Compact and consistent? Open **View > Theme > Light**, then **Dark**. In each theme, check that every toolbar button has the same size and
+   padding, the arrow beside a tool group is a small chevron with no box, and no text sits beside a toolbar icon.
+   Open the zoom box, the status filter and the Status box in the Properties panel: each list should have a border, even
+   rows and a highlighted row. Open a tool-group list and the File menu: rows are even and the row under the pointer is highlighted.
+   Nothing should be unreadable, in either theme (icons, table headers, tab bar, scroll bars, tooltips).
+10. Close the program and start it again: the theme you chose comes back.
 
 ## 5. Known limits (do not report these)
 
