@@ -107,6 +107,20 @@ def test_unicode_titles_survive(tmp_path):
     assert r.sheet_info(0)["title"].startswith("Plan (étage)") and r.sheet_info(0)["discipline"] == "Électricité (E)"
 
 
+def test_a_first_revision_keeps_the_detected_title(v1, tmp_path):
+    d = Document(v1)
+    d.add_revision(0, "A", "Issued", date="2026-01-15")
+    assert d.sheet_table()[0]["title"] == "Ground floor plan"
+    csvp = tmp_path / "idx.csv"; d.export_sheet_index_csv(str(csvp))
+    assert list(csv.reader(open(csvp, encoding="utf-8")))[1][1:5] == ["A-101", "Ground floor plan", "", "A"]
+
+
+def test_renumbering_a_sheet_keeps_the_detected_title(v1):
+    d = Document(v1)
+    d.set_sheet(1, number="A-900")
+    assert (d.sheet_table()[1]["number"], d.sheet_table()[1]["title"]) == ("A-900", "First floor plan")
+
+
 def test_sheet_index_csv_and_index_pages_with_links(v1, tmp_path):
     d = Document(v1)
     d.detect_sheets(); d.add_revision(1, "C", "stairs", date="2026-02-02")
@@ -178,6 +192,21 @@ def test_slip_sheet_replaces_by_number_and_keeps_everything(tmp_path):
     for i in range(r.page_count):
         r.render(i, 0.5)
     assert [l["page"] for l in r.links(1)] == [0]
+
+
+def test_slip_sheet_added_sheet_keeps_its_scale(tmp_path):
+    new = Document(make_set(tmp_path / "new.pdf", V2))
+    new.set_scale(Scale.from_ratio(1, 50, "ft"), page=2)       # A-103 is only in the new set
+    new.save(str(tmp_path / "calibrated.pdf"))
+    d = Document(make_set(tmp_path / "old.pdf", SET_V1))
+    d.set_scale(Scale.from_ratio(1, 10, "ft"), page=0)
+    assert d.slip_sheet(str(tmp_path / "calibrated.pdf")).added == ["A-103"]
+    out = str(tmp_path / "out.pdf")
+    d.save(out)
+    for doc in (d, Document(out)):
+        assert doc.sheet_info(3)["number"] == "A-103"
+        assert doc.scale_for(3).unit_per_pt == pytest.approx(50 / 72)
+        assert doc.scale_for(0).unit_per_pt == pytest.approx(10 / 72)
 
 
 def test_slip_sheet_undo_restores_the_old_set(tmp_path):

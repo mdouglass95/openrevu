@@ -12,7 +12,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets as W
 
 from . import __version__
 from .canvas import PX_PER_PT, ZOOM_MAX_PCT, ZOOM_MIN_PCT, Canvas
-from .core import STATUSES, Document, FileChangedError, same_file
+from .core import STATUSES, Document, FileChangedError, same_file, unit_label
 from .gui_ops import ERRORS, DocumentOps, parse_pages  # noqa: F401  (parse_pages re-exported)
 from .icons import tool_icon
 from . import recovery
@@ -211,7 +211,6 @@ class Main(DocumentOps, W.QMainWindow):
         self._autosave_rev: dict = {}           # document id -> the revision that was last written
         self._autosave_busy: set = set()        # ids of documents whose snapshot is being written in the background
         self._autosave_more = False             # a tick stopped early: go on when the running write ends
-        self._rewritten: set = set()            # ids of signed documents whose file on disk is already our rewrite
         self._autosave_done.connect(self._autosave_finished, QtCore.Qt.QueuedConnection)
         self._autosave_retry = QtCore.QTimer(self, singleShot=True)     # a tick put off by a pressed mouse button
         self._autosave_retry.timeout.connect(self.autosave_now)
@@ -253,7 +252,9 @@ class Main(DocumentOps, W.QMainWindow):
                 self._autosave_more = True
                 break
             try:
-                fut = recovery.write_later(rid, d._snapshot(), d.path, self.tabs.tabText(i).lstrip("*"), bool(d._password))
+                # a recovered document has no path of its own yet: its snapshot names the file it was recovered from
+                fut = recovery.write_later(rid, d._snapshot(), d.path or d.suggested_path, self.tabs.tabText(i).lstrip("*"),
+                                           bool(d._password), d._disk)
             except Exception as e:   # autosave runs every minute: no failure may open a dialog each time
                 self._autosave_failed(e)
                 continue
@@ -327,9 +328,8 @@ class Main(DocumentOps, W.QMainWindow):
                     break
             if d is None:
                 continue
-            d.path = None                  # saving asks for a file name: never overwrite the snapshot or the original silently
-            d.suggested_path = m.get("path")
-            d.modified = True
+            # saving asks for a file name: never overwrite the snapshot or the original silently
+            d.recovered_from(m.get("path"), m["disk"])
             self._attach(d, f"{m['title']} (recovered)")
             self.tabs.setTabText(self.tabs.currentIndex(), self._title())
             d.recovery_id = m["id"]              # keep the snapshot until the user saves or closes: a second crash must not lose it
@@ -635,6 +635,8 @@ class Main(DocumentOps, W.QMainWindow):
         self._act(f, "Save", self.save, "Ctrl+S", tool_icon("save"))
         self._act(f, "Save As…", self.save_as, "Ctrl+Shift+S")
         self._act(f, "Save encrypted copy…", self.save_encrypted)
+        self.act_owner_password = self._act(f, "Enter owner password…", self.enter_owner_password)
+        self.act_owner_password.setEnabled(False)   # until a restricted PDF is the current tab
         self._act(f, "Optimize / compress copy…", self.optimize)
         self._act(f, "Export as PDF/A…", self.export_pdfa)
         f.addSeparator()
@@ -905,17 +907,22 @@ class Main(DocumentOps, W.QMainWindow):
         for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
             lbl.setStyleSheet("padding: 0 10px;")
             sb.addPermanentWidget(lbl)
-        self.lbl_restricted = W.QLabel("This PDF restricts editing")
-        self.lbl_restricted.setStyleSheet("padding: 0 10px; color: white; background: #b35900;")
-        self.lbl_restricted.setToolTip("The author of this PDF does not allow markups or changes. You can still add them, "
-                                       "but Save asks for a new file name, so the original stays as issued. "
-                                       "The copy keeps the same restrictions.")
-        self.lbl_restricted.hide()
-        sb.addPermanentWidget(self.lbl_restricted)
+        self.restricted_notice = W.QPushButton("This PDF restricts editing")
+        self.restricted_notice.setFlat(True)
+        self.restricted_notice.setCursor(QtCore.Qt.PointingHandCursor)
+        self.restricted_notice.setStyleSheet("padding: 0 10px; border: none; color: white; background: #b35900;")
+        self.restricted_notice.setToolTip("The author of this PDF does not allow markups or changes. You can still add "
+                                          "them, but Save asks for a new file name, so the original stays as issued. "
+                                          "The copy keeps the same restrictions. Click to enter the owner password.")
+        self.restricted_notice.clicked.connect(self.enter_owner_password)
+        self.restricted_notice.hide()
+        sb.addPermanentWidget(self.restricted_notice)
 
     def _update_status_widgets(self):
         cv = self.cv
-        self.lbl_restricted.setVisible(bool(cv) and cv.doc.restricted)
+        restricted = bool(cv) and cv.doc.restricted
+        self.restricted_notice.setVisible(restricted)
+        self.act_owner_password.setEnabled(restricted)
         if not cv:
             for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
                 lbl.setText("")
@@ -1003,7 +1010,6 @@ class Main(DocumentOps, W.QMainWindow):
                 return
         recovery.remove(cv.doc.recovery_id)       # saved or discarded on purpose: no snapshot is needed
         self._autosave_rev.pop(cv.doc.recovery_id, None)
-        self._rewritten.discard(cv.doc.recovery_id)
         self.tabs.removeTab(i)
         cv.deleteLater()
         self._sync_central()
@@ -1043,12 +1049,13 @@ class Main(DocumentOps, W.QMainWindow):
         box.exec_()
         return {save_as: "save_as", anyway: "anyway"}.get(box.clickedButton(), "cancel")
 
-    def _ask_file_changed(self) -> str:
-        """Another program changed the file since it was opened or saved. Returns 'overwrite', 'save_as' or 'cancel'."""
+    def _ask_file_changed(self, e: FileChangedError) -> str:
+        """The file changed since it was opened or saved. Returns 'overwrite', 'save_as' or 'cancel'."""
         box = W.QMessageBox(self)
         box.setWindowTitle("File changed on disk")
         box.setIcon(W.QMessageBox.Warning)
-        box.setText("The file was changed by another program since you opened it. Overwriting it loses those changes.")
+        box.setText(e.own_write or
+                    "The file was changed by another program since you opened it. Overwriting it loses those changes.")
         overwrite = box.addButton("Overwrite", W.QMessageBox.DestructiveRole)
         save_as = box.addButton("Save As…", W.QMessageBox.AcceptRole)
         box.addButton("Cancel", W.QMessageBox.RejectRole)
@@ -1058,7 +1065,7 @@ class Main(DocumentOps, W.QMainWindow):
 
     def _overwrites_signed_original(self, d: Document, path: str) -> bool:
         """True if writing `path` would rewrite `d`'s digitally signed file, whose signatures are still intact."""
-        if not (d.signed and d.path and path) or d.recovery_id in self._rewritten:
+        if not (d.signed and d.path and path):
             return False
         return same_file(path, d.path)
 
@@ -1077,31 +1084,32 @@ class Main(DocumentOps, W.QMainWindow):
 
     def _save(self, d: Document) -> bool:
         in_place = bool(d.path) and not d.save_as_required
-        if in_place and d.signed and d.recovery_id not in self._rewritten:
+        if in_place and d.signed:
             choice = self._ask_save_signed()
             if choice == "cancel":
                 return False
             in_place = choice == "anyway"
+        title = "Save a copy (this PDF restricts editing)" if d.restricted else "Save"
+        # a signed document's suggested path is its signed original: overwriting it is what the warning is about
+        start = "" if d.signed else d.suggested_path or ""
         try:
-            if in_place:
+            while True:
+                p = d.path if in_place else self._ask_pdf_path(title, start, d)
+                if not p:
+                    return False
                 try:
-                    d.save()
-                except FileChangedError:
-                    choice = self._ask_file_changed()
+                    # no force after the file dialog's "Replace?": it does not know another program changed the file
+                    d.save(p)
+                    break
+                except FileChangedError as e:
+                    choice = self._ask_file_changed(e)
                     if choice == "cancel":
                         return False
                     if choice == "overwrite":
-                        d.save(force=True)
-                    else:
-                        in_place = False
+                        d.save(p, force=True)
+                        break
+                    in_place = False
             if not in_place:
-                title = "Save a copy (this PDF restricts editing)" if d.restricted else "Save"
-                # a signed document's suggested path is its signed original: overwriting it is what the warning is about
-                start = "" if d.signed else getattr(d, "suggested_path", None) or ""
-                p = self._ask_pdf_path(title, start, d)
-                if not p:
-                    return False
-                d.save(p, force=True)   # the file dialog already asked whether to replace an existing file
                 tab = next(i for i in range(self.tabs.count()) if getattr(self.tabs.widget(i), "doc", None) is d)
                 self.tabs.setTabText(tab, os.path.basename(p))   # closing a background tab saves a doc that is not current
                 self.prefs.add_recent(p)
@@ -1115,7 +1123,6 @@ class Main(DocumentOps, W.QMainWindow):
     def _saved(self, d: Document):
         recovery.remove(d.recovery_id)
         self._autosave_rev.pop(d.recovery_id, None)
-        self._rewritten.add(d.recovery_id)   # the file at d.path is now a full rewrite: no intact signatures left to warn about
 
     def save(self):
         if self._need_doc():
@@ -1134,6 +1141,18 @@ class Main(DocumentOps, W.QMainWindow):
                     self._saved(self.doc)
                     self.tabs.setTabText(self.tabs.currentIndex(), os.path.basename(p))
                     self.prefs.add_recent(p)
+
+    def enter_owner_password(self):
+        """Lift a restricted PDF's restriction with its owner password, so Save writes the file in place."""
+        pw, ok = W.QInputDialog.getText(self, "Owner password", f"Owner password for {self._title().lstrip('*')}:",
+                                        W.QLineEdit.Password)
+        if not ok:
+            return
+        if not self.doc.unlock(pw):
+            W.QMessageBox.warning(self, "Owner password", "That is not the owner password. The PDF still restricts editing.")
+            return
+        self._update_status_widgets()
+        self.statusBar().showMessage("Owner password accepted: Save now writes to this file", 5000)
 
     def save_encrypted(self):
         if not self._need_doc():
@@ -1281,7 +1300,7 @@ class Main(DocumentOps, W.QMainWindow):
         d = self.doc
         if d and d.path:
             name = os.path.basename(d.path)
-        elif d and getattr(d, "suggested_path", None):
+        elif d and d.suggested_path:
             name = os.path.basename(d.suggested_path) + " (recovered)"     # restored after a crash, not saved yet
         else:
             name = "Untitled"
@@ -1329,7 +1348,7 @@ class Main(DocumentOps, W.QMainWindow):
                 measured = measured if measured is not None else d.measured()
                 for k, ((subj, kind, unit), (n, tot)) in enumerate(sorted(d.takeoff_by_subject(measured).items())):
                     self.meas_table.insertRow(k)
-                    for c, v in enumerate((subj, str(n), d.fmt(kind, tot, unit).split(" ")[0], {"area": f"{unit}²", "volume": f"{unit}³"}.get(kind, unit))):
+                    for c, v in enumerate((subj, str(n), d.fmt(kind, tot, unit).split(" ")[0], unit_label(kind, unit))):
                         self.meas_table.setItem(k, c, W.QTableWidgetItem(v))
         self._rebuild_custom_fields()
 
