@@ -1,9 +1,9 @@
 # Third-party notices
 
-## Lucide icons
+## Fluent UI System Icons
 
-The SVG files in `openrevu/icons_svg/` are from Lucide (https://lucide.dev).
-Lucide uses the ISC licence. Parts of Lucide come from Feather and use the MIT licence.
-The full licence text is in `openrevu/icons_svg/LICENSE-lucide.txt`.
+Most SVG files in `openrevu/icons_svg/` are from Fluent UI System Icons by Microsoft
+(https://github.com/microsoft/fluentui-system-icons), 16 px Regular, which use the MIT licence.
+The full licence text is in `openrevu/icons_svg/LICENSE-fluent.txt`.
 
-OpenRevu draws two more icons itself (Squiggly and Redact) in `openrevu/icons.py`.
+The `openrevu-*.svg` files in the same folder are drawn for OpenRevu and share its licence.

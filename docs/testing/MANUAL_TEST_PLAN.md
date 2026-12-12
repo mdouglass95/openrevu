@@ -70,7 +70,7 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Part | Where | What it has |
 |---|---|---|
 | Menu bar | top | File, Edit, View, Document, Measure, Sign, Help |
-| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons. The checked tool has a quiet fill, no border. |
+| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
 | Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
 | Properties toolbar | second row | line colour, fill colour, Width, Opacity, a pin ("Keep tool"). Extra boxes appear for Stamp, Count, and Volume. |
 | Left panel | left | five icon tabs (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets** |
@@ -405,6 +405,8 @@ Answer these as a person would. Write a sentence for each.
 
 1. Is anything cut off, overlapping, or too small to read? (Look at the toolbars, the panel tabs, the Sheets table, dialogs.)
 2. Do the icons mean what they say? Point at each to read its tooltip. Which icon is the hardest to understand?
+   The Measure tools should read as measurements: dimension ticks and arrows for Length, a ruler for Calibrate, tally
+   marks for Count. None should look like a plain hexagon, pentagon or map pin.
 3. Are the cursor shapes right? (Arrow for Select, a hand for Pan, a cross for drawing tools.)
 4. Do the dialogs have clear titles and button names? Is any message confusing or too technical?
 5. After 10 minutes, what slowed you down? What did you have to look for?

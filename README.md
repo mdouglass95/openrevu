@@ -367,7 +367,7 @@ To make the screenshots again, run `python docs/make_screenshots.py`.
 
 ## Credits
 
-The icons come from [Lucide](https://lucide.dev) (ISC licence). The licence text is in `openrevu/icons_svg/LICENSE-lucide.txt`.
+The icons come from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT licence), with a few drawn for OpenRevu. The licence text is in `openrevu/icons_svg/LICENSE-fluent.txt`.
 
 ## Licence
 
