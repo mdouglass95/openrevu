@@ -40,14 +40,7 @@ class StatusBarMixin:
         self.lbl_page.setText(f"Page {p + 1} of {d.page_count}")
         pct = round(cv.zoom / PX_PER_PT * 100)
         self.lbl_zoom.setText(f"{pct}%")
-        self.zoom_box.blockSignals(True)
-        self.zoom_box.setCurrentText(f"{pct}%")
-        self.zoom_box.blockSignals(False)
-        self.page_spin.blockSignals(True)
-        self.page_spin.setMaximum(max(1, d.page_count))
-        self.page_spin.setValue(p + 1)
-        self.page_spin.blockSignals(False)
-        self.page_lbl.setText(f" / {d.page_count} ")
+        self._sync_nav(pct, p, d.page_count)
         sh = d.scale_for(p)
         self.scale_lbl.setText(f"<b>Page {p + 1}</b><br>1 in on paper = {sh.unit_per_pt * 72:.4g} {sh.unit}<br>"
                                f"Default: 1 in = {d.default_scale.unit_per_pt * 72:.4g} {d.default_scale.unit}<br>"

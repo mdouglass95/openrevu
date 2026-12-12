@@ -113,6 +113,17 @@ class MainToolbarMixin:
         nx.triggered.connect(lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1))
         self.page_spin.editingFinished.connect(lambda: self.cv and self.cv.goto_page(self.page_spin.value() - 1))
 
+    def _sync_nav(self, zoom_pct: int, page: int, page_count: int):
+        """Show the current zoom and page (0-based) in the toolbar without firing their edit signals."""
+        self.zoom_box.blockSignals(True)
+        self.zoom_box.setCurrentText(f"{zoom_pct}%")
+        self.zoom_box.blockSignals(False)
+        self.page_spin.blockSignals(True)
+        self.page_spin.setMaximum(max(1, page_count))
+        self.page_spin.setValue(page + 1)
+        self.page_spin.blockSignals(False)
+        self.page_lbl.setText(f" / {page_count} ")
+
     def _zoom_from_box(self):
         if not self.cv:
             return

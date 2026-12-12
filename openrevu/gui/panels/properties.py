@@ -60,7 +60,7 @@ class PropertiesPanelMixin:
     def _load_props(self):
         m = self._selected()
         panel = (self.p_subject, self.p_comment, self.p_status, self.p_reply)
-        for w in panel + (self.w_width, self.w_opacity):
+        for w in panel:
             w.blockSignals(True)
         self._busy = True
         for w in panel:
@@ -73,12 +73,7 @@ class PropertiesPanelMixin:
                 self.p_subject.setText(m.subject)
                 self.p_comment.setPlainText(m.comment)
                 self.p_status.setCurrentIndex(STATUSES.index(m.status) if m.status in STATUSES else 0)
-                colors = m.annot.colors
-                if colors.get("stroke"):
-                    self._paint_swatch(self.btn_stroke, tuple(colors["stroke"]))
-                self._paint_swatch(self.btn_fill, tuple(colors["fill"]) if colors.get("fill") else None)
-                self.w_width.setValue(m.annot.border.get("width", 1) or 1)
-                self.w_opacity.setValue(m.annot.opacity if m.annot.opacity >= 0 else 1)
+                self._sync_props_bar(m)
                 for a, t in m.replies():
                     self.p_replies.addItem(f"{a}: {t}")
                 cv = m.custom()
@@ -96,12 +91,9 @@ class PropertiesPanelMixin:
             self.p_info.setText("Select a markup to see its properties.")
             self.p_subject.clear()
             self.p_comment.clear()
-            self._paint_swatch(self.btn_stroke, self.color)
-            self._paint_swatch(self.btn_fill, self.fill_color)
-            self.w_width.setValue(self.cv.width if self.cv else 1.5)
-            self.w_opacity.setValue(self.cv.opacity if self.cv else 1.0)
+            self._sync_props_bar(None)
         self._busy = False
-        for w in panel + (self.w_width, self.w_opacity):
+        for w in panel:
             w.blockSignals(False)
 
     def _prop(self, fn, only_if_changed=False):

@@ -1072,8 +1072,17 @@ def test_theme_switch_reaches_every_open_canvas_panel_tab_and_icon_label(win, ap
                 if img.pixelColor(x, y).alpha() == 255}
 
     assert ink(win.left_tabs.tabIcon(0)) == {theme.LIGHT.text}
-    label = next(b for b in win.props_bar.findChildren(QtWidgets.QToolButton) if b.toolTip() == "Line colour")
-    assert ink(label.icon()) == {theme.LIGHT.text}
+    label = next(b for b in win.props_bar.findChildren(QtWidgets.QLabel) if b.toolTip() == "Line colour")
+    assert ink(QtGui.QIcon(label.pixmap())) == {theme.LIGHT.text}
+
+
+def test_properties_bar_glyphs_are_18px_labels_not_buttons(win):
+    """The pen and bucket in front of the swatches only name them: no button that lights up and does nothing."""
+    glyphs = [w for w in win.props_bar.findChildren(QtWidgets.QWidget) if w.toolTip() in ("Line colour", "Fill colour")]
+    assert len(glyphs) == 2
+    for g in glyphs:
+        assert isinstance(g, QtWidgets.QLabel)
+        assert (g.pixmap().width(), g.pixmap().height()) == (18, 18)
 
 
 def test_swatch_keeps_only_its_markup_colour_in_its_own_style(win):

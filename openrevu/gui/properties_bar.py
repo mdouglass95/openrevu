@@ -63,12 +63,36 @@ class PropertiesBarMixin:
 
     def _icon_label(self, bar, icon_name, tip):
         """A theme-coloured glyph in front of a control on `bar`."""
-        lbl = W.QToolButton(autoRaise=True)
-        lbl.setIcon(tool_icon(icon_name))
-        lbl.setFocusPolicy(QtCore.Qt.NoFocus)
+        lbl = _GlyphLabel(icon_name)
         lbl.setToolTip(tip)
         bar.addWidget(lbl)
         return lbl
+
+    def _sync_props_bar(self, m):
+        """Show markup `m`'s colours, width and opacity, or with None the defaults for new markups."""
+        for w in (self.w_width, self.w_opacity):
+            w.blockSignals(True)
+        try:
+            if m is None:
+                self._paint_swatch(self.btn_stroke, self.color)
+                self._paint_swatch(self.btn_fill, self.fill_color)
+                self.w_width.setValue(self.cv.width if self.cv else 1.5)
+                self.w_opacity.setValue(self.cv.opacity if self.cv else 1.0)
+            else:
+                colors = m.annot.colors
+                if colors.get("stroke"):
+                    self._paint_swatch(self.btn_stroke, tuple(colors["stroke"]))
+                self._paint_swatch(self.btn_fill, tuple(colors["fill"]) if colors.get("fill") else None)
+                self.w_width.setValue(m.annot.border.get("width", 1) or 1)
+                self.w_opacity.setValue(m.annot.opacity if m.annot.opacity >= 0 else 1)
+        finally:
+            for w in (self.w_width, self.w_opacity):
+                w.blockSignals(False)
+
+    def _give_canvas_the_bar_settings(self, cv):
+        """A new canvas draws with what the Properties toolbar shows."""
+        cv.color, cv.fill, cv.width, cv.opacity = self.color, self.fill_color, self.w_width.value(), self.w_opacity.value()
+        cv.stamp_text, cv.count_group, cv.depth = self.w_stamp.currentText(), self.w_group.text(), self.w_depth.value()
 
     @staticmethod
     def _paint_swatch(btn, rgb):
@@ -125,3 +149,21 @@ class PropertiesBarMixin:
             self._prop((lambda m: m.set_width(value)) if attr == "width" else (lambda m: m.set_opacity(value)))
         else:
             self._each_canvas(attr, value)
+
+
+class _GlyphLabel(W.QLabel):
+    """An 18 px theme-coloured glyph that names the control after it. A label, not a button: it does nothing."""
+
+    def __init__(self, icon_name: str):
+        super().__init__()
+        self._icon_name = icon_name
+        self.setContentsMargins(6, 0, 2, 0)
+        self._draw()
+
+    def _draw(self):
+        self.setPixmap(tool_icon(self._icon_name).pixmap(18, 18))
+
+    def changeEvent(self, ev):
+        if ev.type() == QtCore.QEvent.StyleChange:      # app.setStyleSheet() on a theme switch
+            self._draw()
+        super().changeEvent(ev)
