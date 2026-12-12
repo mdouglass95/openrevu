@@ -37,6 +37,7 @@ class MarkupsListPanelMixin:
         self._add_panel(self.right_tabs, mw, "Measurements", "measure")
 
     def _build_markups_list(self):
+        self._rows: list = []                 # the markup behind each Markups List row
         mkw = W.QWidget()
         mkl = W.QVBoxLayout(mkw)
         frow = W.QHBoxLayout()

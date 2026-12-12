@@ -9,7 +9,6 @@ from PyQt5 import QtCore, QtWidgets as W
 from .. import recovery, theme
 from ..canvas import Canvas
 from ..core import Document
-from ..toolchest import ToolChest
 from .edit import EditMixin
 from .files import FilesMixin, SIGNED_NOTICE
 from .main_toolbar import MainToolbarMixin
@@ -45,12 +44,6 @@ class Main(
         self.prefs = prefs or Prefs()
         theme.apply(W.QApplication.instance(), self.prefs.get("theme", theme.DEFAULT))
         self.clipboard: dict | None = None
-        self.chest = ToolChest()
-        self.color = (1.0, 0.0, 0.0)
-        self.fill_color = None
-        self._rows: list = []
-        self._hits: list = []
-        self._busy = False
         self.tabs = W.QTabWidget(documentMode=True, tabsClosable=True, movable=True)
         self.start = StartPage(self.prefs)
         self.stack = W.QStackedWidget()
@@ -127,23 +120,24 @@ class Main(
         return True if r is None else r
 
     def _sync_central(self):
-        docks = (self.left_dock, self.right_dock, self.d_markups)
-        if hasattr(self, "props_bar"):
-            self.props_bar.setEnabled(bool(self.tabs.count()))  # nothing to edit on the start page
-        if self.tabs.count():
+        """The start page with no document open, the document tabs otherwise."""
+        has_doc = bool(self.tabs.count())
+        self._bar_for_document(has_doc)
+        self._show_docks(has_doc)
+        if has_doc:
             self.stack.setCurrentIndex(1)
-            if getattr(self, "_saved_dock_vis", None):  # bring the panels back after the start page
-                for d, vis in zip(docks, self._saved_dock_vis):
-                    d.setVisible(vis)
-                self._saved_dock_vis = None
         else:
             self.stack.setCurrentIndex(0)
-            if getattr(self, "_saved_dock_vis", None) is None:
-                self._saved_dock_vis = [not d.isHidden() for d in docks]
-                for d in docks:
-                    d.hide()
             self.start.refresh()
             self.setWindowTitle("OpenRevu")
+
+    def _selection_changed(self):
+        """The selected markup changed, or may have: show it in the Properties panel and the Properties toolbar."""
+        self._load_props()
+        try:
+            self._sync_props_bar(self._selected())
+        except Exception:      # same tolerance as _load_props: the markup can be gone after an undo
+            pass
 
     def set_theme(self, name: str):
         """Switch the whole window to a theme and remember the choice for the next start."""
@@ -156,7 +150,7 @@ class Main(
         d.recovery_id = recovery.new_id()
         cv.status.connect(self.statusBar().showMessage)
         cv.changed.connect(self._after_change)
-        cv.selection_changed.connect(self._load_props)
+        cv.selection_changed.connect(self._selection_changed)
         cv.page_changed.connect(lambda _i: self._update_status_widgets())
         cv.zoom_changed.connect(lambda _z: self._update_status_widgets())
         cv.tool_done.connect(self._tool_done)
@@ -221,7 +215,7 @@ class Main(
             self.act_arch.setChecked(self.doc.unit_style == "feet-inches")  # undo and redo can change the style
         self.refresh_sheets()
         self.refresh_markups()
-        self._load_props()
+        self._selection_changed()
         self._update_status_widgets()
         if self.cv:
             self.tabs.setTabText(self.tabs.currentIndex(), self._title())
@@ -242,7 +236,7 @@ class Main(
         self.refresh_toc()
         self.refresh_layers()
         self.refresh_sheets()
-        self._load_props()
+        self._selection_changed()
         self._update_status_widgets()
         d = self.doc
         self.act_arch.setChecked(bool(d) and d.unit_style == "feet-inches")

@@ -68,3 +68,16 @@ class PanelDocksMixin:
                     return
         if name == "Markups List":
             self.d_markups.show()
+
+    def _show_docks(self, on: bool):
+        """Hide the panels on the start page; bring them back as they were when a document opens."""
+        docks = (self.left_dock, self.right_dock, self.d_markups)
+        if on:
+            if getattr(self, "_saved_dock_vis", None):
+                for d, vis in zip(docks, self._saved_dock_vis):
+                    d.setVisible(vis)
+                self._saved_dock_vis = None
+        elif getattr(self, "_saved_dock_vis", None) is None:
+            self._saved_dock_vis = [not d.isHidden() for d in docks]
+            for d in docks:
+                d.hide()

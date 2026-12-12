@@ -13,22 +13,6 @@ from openrevu.core import Document
 from openrevu.gui import Main, parse_pages
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-@pytest.fixture
-def win(app, tmp_path):
-    d = fitz.open()
-    for i in range(3):
-        p = d.new_page(); p.insert_text((72, 100), f"Sheet {i + 1} hello")
-    path = tmp_path / "a.pdf"; d.save(path)
-    w = Main(str(path)); w.show(); w.resize(1300, 900)
-    app.processEvents()
-    return w
-
-
 def vp_pos(w, pno, x, y):
     """viewport position for a PDF point on page pno"""
     cv = w.cv
@@ -1012,12 +996,6 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
 
 # ---------- look: theme tokens, compact density (issue #96) ----------
 
-@pytest.fixture
-def default_theme_after(app):
-    yield
-    theme.apply(app, theme.DEFAULT)
-
-
 def test_tool_group_buttons_are_icon_only_and_narrow(win):
     assert win.group_buttons
     for title, btn in win.group_buttons.items():
@@ -1057,7 +1035,7 @@ def test_view_menu_theme_action_switches_the_window_live(win, app, default_theme
     assert win.btn_stroke.grab().toImage().pixelColor(0, 10).name() == theme.LIGHT.border     # the swatch border follows the theme
 
 
-def test_theme_switch_reaches_every_open_canvas_panel_tab_and_icon_label(win, app, tmp_path, default_theme_after):
+def test_theme_switch_reaches_every_open_canvas(win, app, tmp_path, default_theme_after):
     second = tmp_path / "b.pdf"
     d = fitz.open(); d.new_page(); d.save(second)
     win.open(str(second))
@@ -1065,33 +1043,6 @@ def test_theme_switch_reaches_every_open_canvas_panel_tab_and_icon_label(win, ap
     theme.apply(app, "light")                  # the application alone: no per-widget repaint list is involved
     app.processEvents()
     assert [cv.backgroundBrush().color().name() for cv in win._canvases()] == [theme.LIGHT.canvas] * 2
-
-    def ink(icon):
-        img = icon.pixmap(22, 22).toImage()
-        return {img.pixelColor(x, y).name() for x in range(img.width()) for y in range(img.height())
-                if img.pixelColor(x, y).alpha() == 255}
-
-    assert ink(win.left_tabs.tabIcon(0)) == {theme.LIGHT.text}
-    label = next(b for b in win.props_bar.findChildren(QtWidgets.QLabel) if b.toolTip() == "Line colour")
-    assert ink(QtGui.QIcon(label.pixmap())) == {theme.LIGHT.text}
-
-
-def test_properties_bar_glyphs_are_18px_labels_not_buttons(win):
-    """The pen and bucket in front of the swatches only name them: no button that lights up and does nothing."""
-    glyphs = [w for w in win.props_bar.findChildren(QtWidgets.QWidget) if w.toolTip() in ("Line colour", "Fill colour")]
-    assert len(glyphs) == 2
-    for g in glyphs:
-        assert isinstance(g, QtWidgets.QLabel)
-        assert (g.pixmap().width(), g.pixmap().height()) == (18, 18)
-
-
-def test_swatch_keeps_only_its_markup_colour_in_its_own_style(win):
-    win._paint_swatch(win.btn_stroke, (0.0, 0.0, 1.0))
-    assert win.btn_stroke.styleSheet().replace(" ", "") == "background-color:rgb(0,0,255);"
-    assert win.btn_stroke.grab().toImage().pixelColor(15, 10).name() == "#0000ff"
-    win._paint_swatch(win.btn_fill, None)
-    assert win.btn_fill.text() == "∅" and win.btn_fill.styleSheet() == ""
-    assert win.btn_fill.grab().toImage().pixelColor(15, 3).name() == theme.current().panel
 
 
 def test_canvases_lists_only_document_tabs_in_order(win, tmp_path):

@@ -8,6 +8,7 @@ class SearchPanelMixin:
     """Mixed into Main: the Search panel."""
 
     def _build_search_panel(self):
+        self._hits: list = []
         sw = W.QWidget()
         sl = W.QVBoxLayout(sw)
         self.search_edit = W.QLineEdit(placeholderText="Search text, then press Enter")

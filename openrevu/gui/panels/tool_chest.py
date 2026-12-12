@@ -4,6 +4,7 @@ from __future__ import annotations
 from PyQt5 import QtCore, QtWidgets as W
 
 from ...icons import tool_icon
+from ...toolchest import ToolChest
 from ..tools import LABELS, STAMPS, TOOL_GROUPS
 
 
@@ -11,6 +12,7 @@ class ToolChestPanelMixin:
     """Mixed into Main: the Tool Chest panel."""
 
     def _build_chest_panel(self):
+        self.chest = ToolChest()
         self.chest_tree = W.QTreeWidget(headerHidden=True, iconSize=QtCore.QSize(20, 20))
         self.chest_tree.itemClicked.connect(self._chest_clicked)
         cw = W.QWidget()

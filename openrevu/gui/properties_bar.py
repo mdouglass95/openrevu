@@ -11,6 +11,8 @@ class PropertiesBarMixin:
     """Mixed into Main: the Properties toolbar."""
 
     def _build_properties_bar(self):
+        self.color = (1.0, 0.0, 0.0)       # for new markups
+        self.fill_color = None
         pt = self.addToolBar("Properties")
         self.props_bar = pt
         pt.setObjectName("PropertiesBar")
@@ -67,6 +69,9 @@ class PropertiesBarMixin:
         lbl.setToolTip(tip)
         bar.addWidget(lbl)
         return lbl
+
+    def _bar_for_document(self, has_doc: bool):
+        self.props_bar.setEnabled(has_doc)       # nothing to edit on the start page
 
     def _sync_props_bar(self, m):
         """Show markup `m`'s colours, width and opacity, or with None the defaults for new markups."""
@@ -142,8 +147,6 @@ class PropertiesBarMixin:
         self._paint_swatch(self.btn_fill, rgb)
 
     def _set_numeric(self, attr, value):
-        if self._busy:
-            return
         m = self._selected()
         if m is not None:
             self._prop((lambda m: m.set_width(value)) if attr == "width" else (lambda m: m.set_opacity(value)))

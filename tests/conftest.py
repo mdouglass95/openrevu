@@ -104,3 +104,32 @@ def signed_pdf(tmp_path, selfsigned):
     out = tmp_path / "signed.pdf"
     sign_pdf(str(plain), str(out), selfsigned("Sealing Engineer")[0], "pw")
     return str(out)
+
+
+# ---------- the main window, shared by the GUI test files (one file per area: test_gui, test_panels, test_properties_bar) ----------
+
+@pytest.fixture(scope="module")
+def app():
+    from PyQt5 import QtWidgets
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture
+def win(app, tmp_path):
+    """A shown main window with a three-page document open."""
+    import fitz
+    from openrevu.gui import Main
+    d = fitz.open()
+    for i in range(3):
+        p = d.new_page(); p.insert_text((72, 100), f"Sheet {i + 1} hello")
+    path = tmp_path / "a.pdf"; d.save(path)
+    w = Main(str(path)); w.show(); w.resize(1300, 900)
+    app.processEvents()
+    return w
+
+
+@pytest.fixture
+def default_theme_after(app):
+    from openrevu import theme
+    yield
+    theme.apply(app, theme.DEFAULT)

@@ -62,7 +62,6 @@ class PropertiesPanelMixin:
         panel = (self.p_subject, self.p_comment, self.p_status, self.p_reply)
         for w in panel:
             w.blockSignals(True)
-        self._busy = True
         for w in panel:
             w.setEnabled(m is not None)
         self.p_replies.clear()
@@ -73,7 +72,6 @@ class PropertiesPanelMixin:
                 self.p_subject.setText(m.subject)
                 self.p_comment.setPlainText(m.comment)
                 self.p_status.setCurrentIndex(STATUSES.index(m.status) if m.status in STATUSES else 0)
-                self._sync_props_bar(m)
                 for a, t in m.replies():
                     self.p_replies.addItem(f"{a}: {t}")
                 cv = m.custom()
@@ -91,8 +89,6 @@ class PropertiesPanelMixin:
             self.p_info.setText("Select a markup to see its properties.")
             self.p_subject.clear()
             self.p_comment.clear()
-            self._sync_props_bar(None)
-        self._busy = False
         for w in panel:
             w.blockSignals(False)
 
