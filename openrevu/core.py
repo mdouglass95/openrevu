@@ -147,17 +147,23 @@ def feet_inches(inches: float, denominator: int = 16) -> str:
     return f"{sign}{feet}' {inch_text}\"" if feet else f"{sign}{inch_text}\""
 
 
+def unit_label(kind: str, unit: str) -> str:
+    """The unit a measurement is shown in, e.g. 'area' 'ft' -> 'ft²', 'angle' 'deg' -> '°'."""
+    if kind == "angle":
+        return "°"
+    return unit + {"area": "²", "volume": "³"}.get(kind, "")
+
+
 def format_value(kind: str, val: float, unit: str, style: str = "decimal", denominator: int = 16) -> str:
     """Human-readable measurement, e.g. 'area' 12.5 'ft' -> '12.50 ft²'.
     With style='feet-inches', lengths in feet or inches read like 12' 6 1/2\"."""
-    suffix = {"area": "²", "volume": "³"}.get(kind, "")
     if kind == "angle":
-        return f"{val:.1f}°"
+        return f"{val:.1f}{unit_label(kind, unit)}"
     if kind == "count":
-        return f"{val:g} ea"
+        return f"{val:g} {unit_label(kind, unit)}"
     if style == "feet-inches" and kind in ("length", "perimeter", "diameter") and unit in ("ft", "in"):
         return feet_inches(val * (12 if unit == "ft" else 1), denominator)
-    return f"{val:.2f} {unit}{suffix}"
+    return f"{val:.2f} {unit_label(kind, unit)}"
 
 
 def _same_rect(a, b, tol=0.5) -> bool:
@@ -406,7 +412,7 @@ class Markup:
 
     def _children(self):
         return [a for a in self._page.annots() or []
-                if _xget(self.d.doc, a.xref, PARENT_KEY) == str(self.xref)]
+                if _xget(self.d.doc, a.xref, PARENT_KEY) in (f"{self.xref} 0 R", str(self.xref))]
 
     def points(self):
         """Geometry in visual coordinates: list of points; for Ink, list of strokes."""
@@ -617,6 +623,7 @@ class Document(SheetOps, PageOps):
         if encrypted and not auth:
             raise PermissionError("password required or incorrect")
         self.path = path
+        self.suggested_path = None   # set by recovered_from(): the file a recovered document was made from
         self._password = password if encrypted else None  # re-applied on save so protection is never silently dropped
         is_owner = bool(auth & 4)                # authenticate() sets bit 4 for the owner password
         # What this user may do: everything for an unencrypted file or the owner, else what the file allows.
@@ -636,9 +643,32 @@ class Document(SheetOps, PageOps):
         self._merge = None               # (key, journal position, time) of the last step that a next one may join
         self.modified = False
         self.default_scale, self.page_scales = self._load_scales()
+        self._adopt_revu_values()
         # A full rewrite (all save() can do) invalidates digital signatures, so callers warn before saving over the
         # file. True while the file at self.path still holds the signatures it had at open; any rewrite of it clears it.
         self.signed = data is not None and self._has_signatures(data)
+
+    def _adopt_revu_values(self):
+        """Give each OpenRevu measurement that Revu measured again the value Revu computed (see Markup.measurement),
+        and redraw its label. Runs while opening, before the journal starts, so it is no edit and no undo step; the next
+        save writes it. Older files link a label to its markup by object number, which a save that renumbers objects
+        breaks: such a label is linked again, by reference, to the markup whose label position it sits on."""
+        for pno in range(self.doc.page_count):
+            ours = [(m, m._stored_measurement(_xget(self.doc, m.xref, MEASURE_KEY) or "")) for m in self.markups(page=pno)]
+            ours = [(m, r) for m, r in ours if r]
+            for a in self._page(pno).annots() or []:
+                if a.info.get("subject") == "Label" and self.doc.xref_get_key(a.xref, PARENT_KEY)[0] == "int":
+                    r = self._rv(pno, a.rect)
+                    center = ((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
+                    for m, (kind, _, _) in ours:
+                        if math.dist(center, m._label_center(kind)) < 0.5:
+                            self.doc.xref_set_key(a.xref, PARENT_KEY, f"{m.xref} 0 R")
+                            break
+            for m, stored in ours:
+                kind, val, unit = r = m.measurement()
+                if r != stored:
+                    self.doc.xref_set_key(m.xref, MEASURE_KEY, f"({kind}:{val:.10g}:{unit})")
+                    m._redraw_label(kind, val, unit)
 
     def _has_signatures(self, data: bytes) -> bool:
         """True if a signature field holds a signature whose signed bytes are still those of the file `data`.
@@ -800,6 +830,18 @@ class Document(SheetOps, PageOps):
         need = fitz.PDF_PERM_ANNOTATE | fitz.PDF_PERM_MODIFY
         return self._allowed & need != need
 
+    def unlock(self, owner_password: str) -> bool:
+        """Lift the restriction with the owner password, as if the file had been opened with it. Unsaved changes stay.
+        False, with the document as it was, if `owner_password` is not the owner password."""
+        if not self.doc.authenticate(owner_password) & 4:   # bit 4: the owner password
+            # A failed try leaves MuPDF with a wrong key, so nothing decrypts. The password it opened with restores it.
+            self.doc.authenticate(self._password or "")
+            return False
+        self._allowed = -1
+        self._owner_pw = owner_password
+        self.save_as_required = False
+        return True
+
     def _encryption_kwargs(self) -> dict:
         """Arguments that protect a file written from this document the way the opened file was protected: the same
         user password and permissions, and the owner password if the user gave it (else a random one).
@@ -850,13 +892,18 @@ class Document(SheetOps, PageOps):
                 continue
             if legacy:
                 self._import_legacy_viewports(pno, vps, pages, seen)
-                continue
-            page_scale, marked, rects = self._pdf_viewports(pno, vps)
-            if page_scale and not (marked and _same_scale(page_scale, default)):
-                pages[pno] = page_scale
-            self.viewports += [(pno, r, sc) for r, sc in rects]
+            else:
+                self._take_viewports(pno, vps, pages, default)
         self._vp_state = None   # the scales at the last _sync_viewports
         return default, pages
+
+    def _take_viewports(self, pno: int, vps, pages: dict, default: Scale):
+        """Add the /VP viewports `vps` of page `pno` to the page scales `pages` and to self.viewports. A page scale
+        marked as the default scale stays out of `pages` when it is `default`."""
+        page_scale, marked, rects = self._pdf_viewports(pno, vps)
+        if page_scale and not (marked and _same_scale(page_scale, default)):
+            pages[pno] = page_scale
+        self.viewports += [(pno, r, sc) for r, sc in rects]
 
     def _import_legacy_viewports(self, pno: int, vps, pages: dict, seen):
         """Merge the /VP viewports of one page into settings saved before OpenRevu wrote /VP itself. Those settings keep
@@ -1257,7 +1304,7 @@ class Document(SheetOps, PageOps):
         a = self._page(pno).add_freetext_annot(self._ru(pno, r), text, fontsize=10, text_color=color, fill_color=(1, 1, 1))
         a.set_info(title=self.author, subject="Label")
         a.update()
-        self.doc.xref_set_key(a.xref, PARENT_KEY, str(parent.xref))
+        self.doc.xref_set_key(a.xref, PARENT_KEY, f"{parent.xref} 0 R")
 
     @staticmethod
     def _centroid(pts):
@@ -1311,7 +1358,7 @@ class Document(SheetOps, PageOps):
         for c in cutouts:
             ca = self._page(pno).add_polygon_annot(self._tus(pno, c))
             self._finish(ca, (0.5, 0.5, 0.5), 1, "Cutout", fill=(1, 1, 1), opacity=0.8)
-            self.doc.xref_set_key(ca.xref, PARENT_KEY, str(a.xref))
+            self.doc.xref_set_key(ca.xref, PARENT_KEY, f"{a.xref} 0 R")
         if label:
             self._label(pno, self._centroid(pts), txt, color, a)
         return a, v
@@ -1440,7 +1487,7 @@ class Document(SheetOps, PageOps):
         return out
 
     def export_csv(self, path):
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["page", "type", "subject", "author", "status", "comment", "replies", "measure", "value", "unit"]
                        + [c["name"] for c in self.columns])
@@ -1449,28 +1496,37 @@ class Document(SheetOps, PageOps):
                 cv = m.custom()
                 w.writerow([m.page_no + 1, m.kind, m.subject, m.author, m.status, m.comment,
                             " | ".join(f"{a}: {t}" for a, t in m.replies()),
-                            r[0] if r else "", f"{r[1]:.4f}" if r else "", r[2] if r else ""]
+                            r[0] if r else "", f"{r[1]:.4f}" if r else "", unit_label(r[0], r[2]) if r else ""]
                            + [cv.get(c["name"], "") for c in self.columns])
 
     def export_summary_csv(self, path):
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["subject", "measure", "items", "total", "unit"])
             for (s, k, u), (n, t) in sorted(self.takeoff_by_subject().items()):
-                w.writerow([s, k, n, f"{t:.4f}", u])
+                w.writerow([s, k, n, f"{t:.4f}", unit_label(k, u)])
 
     def render(self, pno, zoom=1.0, clip=None) -> fitz.Pixmap:
         return self._page(pno).get_pixmap(matrix=fitz.Matrix(zoom, zoom), annots=True, clip=clip)
 
+    def recovered_from(self, path: str | None, disk: tuple[int, int] | None) -> None:
+        """This document was restored from a crash snapshot of the file at `path`, whose (modification time in ns,
+        size) was `disk` when the document last read or wrote it (None: not known). It has no file of its own until
+        saved. Saving it back to `path` is checked for changes by another program as an in-place save is."""
+        self.path, self.suggested_path, self._disk = None, path, disk
+        self.modified = True
+
     def save(self, path=None, force=False, **opts):
         """Save (to `path`, or in place). A document opened with a password stays encrypted with it.
-        An in-place save raises FileChangedError if another program changed the file since it was opened or last
-        saved; `force=True` overwrites it anyway. A file deleted meanwhile is simply written again."""
+        A save over the file the document came from (its own, or a recovered document's original) raises
+        FileChangedError if another program changed that file since it was opened or last saved; `force=True`
+        overwrites it anyway. A file deleted meanwhile is simply written again."""
         path = path or self.path
         if path is None:
             raise ValueError("no path")
         in_place = self.path is not None and same_file(path, self.path)
-        if in_place and not force:
+        origin = self.path or self.suggested_path
+        if origin and same_file(path, origin) and not force:
             now = _disk_state(path)
             if now is not None and self._disk is not None and now != self._disk:
                 if self._own_copy and self._own_copy[1] == now:
