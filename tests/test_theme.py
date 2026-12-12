@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("PyQt5")
-from PyQt5 import QtGui, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from openrevu import theme
 
@@ -85,3 +85,27 @@ def test_table_rows_are_compact(app):
     theme.apply(app, "dark")
     table = QtWidgets.QTableWidget(3, 2)
     assert 18 <= table.verticalHeader().defaultSectionSize() <= 22        # about 20 px, Fusion's default is 30
+
+
+def test_table_columns_keep_their_width(app):
+    """The compact row height must not shrink columns: QHeaderView rules apply to both orientations."""
+    theme.apply(app, "dark")
+    table = QtWidgets.QTableWidget(3, 2)
+    assert table.horizontalHeader().defaultSectionSize() >= 80               # Fusion's default is about 100
+
+
+def test_mnemonics_are_underlined_only_while_alt_is_held(app):
+    theme.apply(app, "dark")
+    w = QtWidgets.QWidget()
+
+    def underlined():
+        return bool(app.style().styleHint(QtWidgets.QStyle.SH_UnderlineShortcut, None, w))
+
+    def key(kind):
+        app.sendEvent(w, QtGui.QKeyEvent(kind, QtCore.Qt.Key_Alt, QtCore.Qt.AltModifier))
+
+    assert not underlined()
+    key(QtCore.QEvent.KeyPress)
+    assert underlined()
+    key(QtCore.QEvent.KeyRelease)
+    assert not underlined()

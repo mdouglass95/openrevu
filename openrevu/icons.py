@@ -110,11 +110,9 @@ class _ThemedIcon(QtGui.QIconEngine):
     def pixmap(self, size, mode, state):
         return self._pixmap(size, mode)
 
-    def scaledPixmap(self, size, mode, state, scale):
-        return self._pixmap(size, mode, scale)
-
     def paint(self, painter, rect, mode, state):
-        painter.drawPixmap(rect.topLeft(), self._pixmap(rect.size(), mode))
+        # Item views draw icons through here: render at the surface's pixel ratio so 2x screens stay sharp.
+        painter.drawPixmap(rect.topLeft(), self._pixmap(rect.size(), mode, painter.device().devicePixelRatioF()))
 
     def clone(self):
         return _ThemedIcon(self.name)

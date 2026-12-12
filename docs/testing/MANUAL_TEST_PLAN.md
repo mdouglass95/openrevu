@@ -417,6 +417,8 @@ Answer these as a person would. Write a sentence for each.
    rows and a highlighted row. Open a tool-group list and the File menu: rows are even and the row under the pointer is highlighted.
    Nothing should be unreadable, in either theme (icons, table headers, tab bar, scroll bars, tooltips).
 10. Close the program and start it again: the theme you chose comes back.
+11. Menu names show no underlined letters. Hold **Alt**: one letter of each menu name is underlined, and Alt+that letter opens it.
+    Release Alt: the underlines go away.
 
 ## 5. Known limits (do not report these)
 

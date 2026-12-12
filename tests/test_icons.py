@@ -92,3 +92,16 @@ def test_icons_are_declared_as_package_data():
     import pathlib
     meta = tomllib.loads((pathlib.Path(__file__).resolve().parent.parent / "pyproject.toml").read_text())
     assert "icons_svg/*.svg" in meta["tool"]["setuptools"]["package-data"]["openrevu"]
+
+
+def test_icons_painted_on_a_hidpi_surface_are_sharp():
+    """Item views draw icons through QIcon.paint; on a 2x screen that must render at 2x, not upscale a 1x pixmap."""
+    img = QtGui.QImage(64, 64, QtGui.QImage.Format_ARGB32)
+    img.fill(0)
+    img.setDevicePixelRatio(2)
+    p = QtGui.QPainter(img)
+    icons.tool_icon("Rectangle").paint(p, QtCore.QRect(0, 0, 16, 16))
+    p.end()
+    blocks_differ = any(len({img.pixel(x + dx, y + dy) for dx in (0, 1) for dy in (0, 1)}) > 1
+                        for x in range(0, 32, 2) for y in range(0, 32, 2))
+    assert blocks_differ, "every 2x2 device-pixel block is uniform: the icon was drawn at 1x and scaled up"

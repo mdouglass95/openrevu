@@ -192,7 +192,6 @@ QHeaderView::section { background: $raised; color: $text; padding: 2px 6px; bord
                        border-right: 1px solid $border; border-bottom: 1px solid $border; min-height: 18px; }
 QHeaderView::up-arrow { image: url($assets/up.png); width: 8px; height: 8px; }
 QHeaderView::down-arrow { image: url($assets/down.png); width: 8px; height: 8px; }
-QHeaderView { qproperty-defaultSectionSize: $row_px; }
 QTableView { gridline-color: $border; }
 QTableCornerButton::section { background: $raised; border: 0; }
 
@@ -219,7 +218,7 @@ QPushButton#startAction { padding: 6px 18px; min-height: 22px; }
 
 def stylesheet(t: Tokens) -> str:
     tokens = {f.name: getattr(t, f.name) for f in fields(t)}
-    return STYLESHEET.substitute(tokens, assets=_assets_for(t).as_posix(), row=f"{ROW_PX}px", row_px=ROW_PX)
+    return STYLESHEET.substitute(tokens, assets=_assets_for(t).as_posix(), row=f"{ROW_PX}px")
 
 
 class Combo(W.QComboBox):
@@ -230,12 +229,67 @@ class Combo(W.QComboBox):
         self.setItemDelegate(W.QStyledItemDelegate(self))
 
 
+class _Style(W.QProxyStyle):
+    """Fusion, with compact table rows and menu mnemonics underlined only while Alt is held, as on Windows.
+
+    Only styleHint and pixelMetric are overridden: Python overrides of polish or drawControl crashed the suite (#102).
+    Row height is a metric because a stylesheet rule on QHeaderView also shrinks every column."""
+
+    def __init__(self):
+        super().__init__("Fusion")
+        self.alt_held = False
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == W.QStyle.SH_UnderlineShortcut:
+            return int(self.alt_held)
+        return super().styleHint(hint, option, widget, returnData)
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric == W.QStyle.PM_HeaderDefaultSectionSizeVertical:
+            return ROW_PX
+        return super().pixelMetric(metric, option, widget)
+
+
+class _AltWatcher(QtCore.QObject):
+    """Tracks the Alt key for _Style and repaints the menus when it changes."""
+
+    def __init__(self, style: _Style):
+        super().__init__()
+        self.style = style
+
+    def eventFilter(self, obj, ev):
+        kind = ev.type()
+        if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+            held = kind == QtCore.QEvent.KeyPress and ev.key() == QtCore.Qt.Key_Alt
+        elif kind == QtCore.QEvent.ApplicationDeactivate:
+            held = False
+        else:
+            return False
+        if held != self.style.alt_held:
+            self.style.alt_held = held
+            for w in W.QApplication.topLevelWidgets():
+                if w.isVisible():
+                    for bar in w.findChildren(W.QMenuBar):
+                        bar.update()
+                    if isinstance(w, W.QMenu):
+                        w.update()
+        return False
+
+
+_style: _Style | None = None          # module-level references keep the Python objects alive while Qt uses them
+_alt_watcher: _AltWatcher | None = None
+
+
 def apply(app: W.QApplication, name: str = DEFAULT) -> Tokens:
     """Make `name` the look of the whole application. Calling it again with the same name does nothing."""
     global _current
     t = THEMES.get(name, THEMES[DEFAULT])
     if not app.property("openrevu-style"):        # app.style() is a stylesheet wrapper once one is set
-        app.setStyle("Fusion")
+        global _style, _alt_watcher
+        _style = _Style()
+        app.setStyle(_style)
+        _alt_watcher = _AltWatcher(_style)
+        app.installEventFilter(_alt_watcher)
         app.setProperty("openrevu-style", True)
     if t is _current and app.property("openrevu-theme") == t.name:
         return t
