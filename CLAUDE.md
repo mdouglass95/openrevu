@@ -12,7 +12,9 @@
 - Keep the version identical in `pyproject.toml` and `openrevu/__init__.py`; `packaging/check_version.py` checks it. Release steps live in `docs/RELEASING.md`.
 - `build/`, `dist/` and `*.egg-info/` are generated output. Edit sources under `openrevu/` only.
 - For GUI changes, also check the relevant section of `docs/testing/MANUAL_TEST_PLAN.md` and update it when behaviour changes. Regenerate README screenshots with `docs/make_screenshots.py` when the UI they show changes.
-- Write any out of scope problems you find while working on a feature or fix to a Github issue. In your reponse to the user, indicate if any issues had been created in that run but do not explain them - they will be handled by future sessions
+- Out-of-scope problems you find take one of three paths. A trivial one in code you are already changing: fix it in the same PR, with its test. One a user would hit in normal use: file it as a GitHub issue without asking. Anything else, such as rare edge cases or test-only quirks: list it in the PR body. In your reply, list the numbers of the issues created that run and leave the explanations to the issues.
+- Once the done gate passes, commit, push and open the PR without asking. The user merges. Pause for the user only on a scope or behaviour decision that the issue leaves open.
+- When a task needs files only the user can make (Revu exports and re-saves from their Windows machine), ask for all of them in one checklist up front.
 
 ## Workflow
 
@@ -20,11 +22,14 @@ pstack's `poteto-mode` runs implementation work: a change that touches more than
 
 An issue labelled `ready-for-agent` is a finished brief, written by `/to-spec`, `/to-tickets` or `/triage`. Start it under `poteto-mode`.
 
+Parallel agents: run at most 3 at once, because larger fan-outs have hit the user's spend limit and died mid-run. Before you fan out over several issues, group them by the files they will touch. Issues that share a file (usually `gui.py` or `core.py`) go to one agent in sequence, so their PRs never conflict.
+
 | Situation | Skill |
 |---|---|
 | Test-first work | `pstack:tdd` |
 | Designing types, signatures or module shape | `pstack:architect` |
-| Branch ready for review | `pstack:deslop`, then Matt's `code-review` against the originating issue, then `pstack:thermos` |
+| Branch ready for review, one-file change | Matt's `code-review` against the originating issue |
+| Branch ready for review, larger change | `pstack:deslop`, then Matt's `code-review` against the originating issue, then `pstack:thermos` |
 | Writing a PR body | `pr` |
 | Writing prose humans read (docs, issues, PRs, commits) | `pstack:unslop`; add `pstack:technical-writing` for docs |
 | Seeing a change work in the real app | `.claude/skills/verify/` when it exists, else `run` |
