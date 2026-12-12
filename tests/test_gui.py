@@ -488,13 +488,12 @@ def test_header_menu_lists_add_and_remove(win):
     w = win
     w.doc.add_column("Cost", "number"); w._after_change()
     called = {}
-    import openrevu.gui as G
-    orig = G.W.QMenu.exec_
-    G.W.QMenu.exec_ = lambda self, *a: called.update(actions=[x.text() for x in self.actions()]) or None
+    orig = QtWidgets.QMenu.exec_
+    QtWidgets.QMenu.exec_ = lambda self, *a: called.update(actions=[x.text() for x in self.actions()]) or None
     try:
         w._header_menu(QtCore.QPoint(5, 5))
     finally:
-        G.W.QMenu.exec_ = orig
+        QtWidgets.QMenu.exec_ = orig
     assert called["actions"] == ["Add column…", "Remove column"]
 
 

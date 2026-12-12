@@ -22,7 +22,7 @@ openrevu = "openrevu.gui:main"
 openrevu-cli = "openrevu.cli:main"
 
 [tool.setuptools]
-packages = ["openrevu"]
+packages = ["openrevu", "openrevu.gui", "openrevu.gui.panels"]
 
 [tool.setuptools.package-data]
 openrevu = ["icons_svg/*.svg", "icons_svg/LICENSE*"]

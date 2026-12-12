@@ -4,8 +4,8 @@ from __future__ import annotations
 import pymupdf as fitz  # PyMuPDF
 from PyQt5 import QtCore, QtWidgets as W
 
-from .core import Scale, unit_label
-from .pages import compare_pdfs
+from ..core import Scale, unit_label
+from ..pages import compare_pdfs
 
 ERRORS = (ValueError, IndexError, RuntimeError, PermissionError, OSError, KeyError)
 
@@ -257,7 +257,7 @@ class DocumentOps:
         out = self._ask_pdf_path("Save the overlay as", "comparison.pdf")
         if not out:
             return
-        from .compare import compare_documents
+        from ..compare import compare_documents
         new_pw = None
         while True:
             W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
@@ -279,7 +279,7 @@ class DocumentOps:
         self.build_compare_dialog(res, out).exec_()
 
     def build_compare_dialog(self, results, overlay_path):
-        from .compare import summarize, write_csv
+        from ..compare import summarize, write_csv
         dlg = W.QDialog(self)
         dlg.setWindowTitle("Comparison")
         dlg.resize(780, 420)
@@ -454,7 +454,7 @@ class DocumentOps:
             return
         out, _ = W.QFileDialog.getSaveFileName(self, "Signed copy", "signed.pdf", "PDF (*.pdf)")
         if out:
-            from .sign import sign_pdf
+            from ..sign import sign_pdf
             try:
                 sign_pdf(self.doc.path, out, p12, pw, page=self.cv.current_page())
             except Exception as e:  # pyhanko raises many types
@@ -464,7 +464,7 @@ class DocumentOps:
     def verify_signatures(self):
         if not self._need_doc() or not self.doc.path:
             return
-        from .sign import verify_signatures
+        from ..sign import verify_signatures
         roots, _ = W.QFileDialog.getOpenFileNames(self, "Trusted certificates (optional — Cancel for none)", "",
                                                   "Certificates (*.pem *.crt *.cer *.der)")
         try:

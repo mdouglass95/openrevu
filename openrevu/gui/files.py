@@ -304,7 +304,7 @@ class FilesMixin:
         if not self._need_doc():
             return
         from PyQt5 import QtPrintSupport as P
-        from .printing import chosen_pages, print_document
+        from ..printing import chosen_pages, print_document
         pr = P.QPrinter(P.QPrinter.HighResolution)
         pd = P.QPrintDialog(pr, self)
         pd.setOption(P.QPrintDialog.PrintPageRange)

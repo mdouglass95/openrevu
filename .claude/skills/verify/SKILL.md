@@ -57,7 +57,7 @@ The `Session` methods (full docstrings in `orv.py`):
 - **Observe**: `status()` (status bar text), `table(widget)` (rows as the user sees them: `s.w.mk_table`, `s.w.sheets_table`, `s.w.meas_table`), `shot(name, widget=)`, `cli(*args)` (runs `openrevu-cli` in a separate process), `keep(path)` (copies an output file into the evidence).
 - **Record**: `check(cond, what)` writes `PASS`/`FAIL` and stops the journey on the first failure. `step(text)` writes a note.
 
-Stable handles: menu and item texts from `_build_menus` in `openrevu/gui.py`, tool names from `TOOL_GROUPS` and `SHORTCUTS` there, panel names from `_add_panel` calls, and dialog titles and labels from each `QInputDialog`/`QFileDialog` call. Address the page in PDF points. The harness maps them to the screen and scrolls the point into view first, the way a user would.
+Stable handles: menu and item texts from `_build_menus` in `openrevu/gui/menus.py`, tool names from `TOOL_GROUPS` and `SHORTCUTS` in `openrevu/gui/tools.py`, panel names from the `_add_panel` calls in `openrevu/gui/panels/`, and dialog titles and labels from each `QInputDialog`/`QFileDialog` call. Address the page in PDF points. The harness maps them to the screen and scrolls the point into view first, the way a user would.
 
 ## 3. Evidence
 

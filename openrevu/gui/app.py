@@ -46,7 +46,7 @@ def selftest() -> int:
     import tempfile
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     os.environ["OPENREVU_NO_SETTINGS"] = "1"
-    from .core import Scale
+    from ..core import Scale
     app = W.QApplication.instance() or W.QApplication(["openrevu"])
     steps = []
     try:

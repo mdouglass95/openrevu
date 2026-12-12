@@ -32,7 +32,8 @@ def string_literals(path):
                 yield tok.start[0], tok.string
 
 
-@pytest.mark.parametrize("path", sorted(p for p in SRC.glob("*.py") if p.name != "theme.py"), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(p for p in SRC.rglob("*.py") if p.name != "theme.py"),
+                         ids=lambda p: p.relative_to(SRC).as_posix())
 def test_no_module_but_theme_holds_a_hex_colour_or_font_size(path):
     """New colours go through openrevu/theme.py, so both themes and a theme switch keep working."""
     bad = [(n, s) for n, s in string_literals(path) if HEX.search(s) or "font-size" in s]

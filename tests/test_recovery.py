@@ -319,9 +319,9 @@ def test_a_document_is_not_snapshotted_again_while_its_write_is_pending(app, pdf
 
 
 def test_autosave_waits_while_a_mouse_button_is_down(app, pdf, isolated_recovery_dir, monkeypatch):
-    from openrevu import gui
+    from openrevu.gui import files as gui_files
     w = Main(pdf); w.doc.add_rect(0, fitz.Rect(10, 10, 60, 60)); w._after_change()
-    monkeypatch.setattr(gui, "AUTOSAVE_RETRY_MS", 50)
+    monkeypatch.setattr(gui_files, "AUTOSAVE_RETRY_MS", 50)
     monkeypatch.setattr(QtWidgets.QApplication, "mouseButtons", staticmethod(lambda: QtCore.Qt.LeftButton))
     assert w.autosave_now() == 0 and w.autosave_now() == 0     # mid-drag: nothing is serialized
     recovery.wait(); app.processEvents()
