@@ -7,6 +7,7 @@
 ## Rules
 
 - Work on a feature branch off `main`. Open PRs against `origin`, never `upstream`.
+- PR titles follow Conventional Commits: `type(scope): subject`, ending with the issue number when there is one, as in `fix(revu): keep viewports on their drawing (#42)`. A squash merge makes the title the commit message on `main`. The `pr-title` workflow checks it with `packaging/check_pr_title.py`, which lists the allowed types.
 - Every bug fix and every new function ships with a test. A fix lands only after its test was seen **red** without the fix and **green** with it.
 - "Done" means the full suite is green locally. Report the pass/skip/fail counts, not a summary.
 - Keep the version identical in `pyproject.toml` and `openrevu/__init__.py`; `packaging/check_version.py` checks it. Release steps live in `docs/RELEASING.md`.
