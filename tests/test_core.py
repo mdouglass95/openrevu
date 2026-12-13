@@ -268,3 +268,31 @@ def test_markups_page_walks_only_that_page(pdf, monkeypatch):
     assert d.markup_at(0, (500, 500)) is None and built == [0]
     for bad in (-1, d.page_count):                                     # no such page: nothing there, as before
         assert d.markups(page=bad) == [] and d.markup_at(bad, (150, 150)) is None
+
+
+# ---------- Markup.appearance ----------
+def test_appearance_reads_the_colours_width_and_opacity_of_a_markup(pdf):
+    doc = Document(pdf)
+    doc.add_rect(0, fitz.Rect(50, 50, 150, 100), color=(1, 0, 0), width=2.5, fill=(0, 0, 1), opacity=0.5)
+    a = doc.markups()[0].appearance
+    assert (a.stroke, a.fill, a.width, a.opacity) == ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 2.5, 0.5)
+
+
+def test_appearance_applies_the_defaults_a_viewer_applies(pdf):
+    doc = Document(pdf)
+    doc.add_rect(0, fitz.Rect(50, 50, 150, 100), width=1, opacity=1.0)
+    doc.markups()[0].set_width(0)
+    a = doc.markups()[0].appearance
+    assert a.width == 1.0 and a.fill is None      # width 0 is read as 1, like the toolbar; no fill stays None
+    doc.add_note(0, (200, 200), "plain note")      # an annotation with no border and no opacity of its own
+    note = doc.markups()[1].appearance
+    assert note.width == 1.0 and note.opacity == 1.0
+
+
+def test_appearance_converts_grey_and_cmyk_colours_to_rgb(pdf):
+    doc = Document(pdf)
+    doc.add_rect(0, fitz.Rect(50, 50, 150, 100))
+    doc.markups()[0].set_colors(stroke=[0.5], fill=[1, 0, 0, 0.5])      # one value is grey, four are CMYK
+    a = doc.markups()[0].appearance
+    assert a.stroke == (0.5, 0.5, 0.5)
+    assert a.fill == pytest.approx((0.0, 0.5, 0.5))
