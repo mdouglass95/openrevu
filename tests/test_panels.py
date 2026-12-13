@@ -277,8 +277,8 @@ def test_the_view_menu_has_an_entry_with_an_alt_number_for_every_panel(win, app)
     entries = {a.text(): a for a in view.actions() if a.shortcut().toString().startswith("Alt+")}
     assert {t: a.shortcut().toString() for t, a in entries.items()} == {
         "Thumbnails panel": "Alt+1", "Bookmarks panel": "Alt+2", "Search panel": "Alt+3", "Layers panel": "Alt+4",
-        "Sheets panel": "Alt+5", "Properties panel": "Alt+6", "Tool Chest panel": "Alt+7",
-        "Measurements panel": "Alt+8", "Markups List panel": "Alt+9"}
+        "Properties panel": "Alt+5", "Tool Chest panel": "Alt+6", "Measurements panel": "Alt+7",
+        "Sheets panel": "Alt+8", "Markups List panel": "Alt+9"}       # Sheets came last: the older numbers stay
     for name in PANELS:
         dock_of(win, name).hide(); app.processEvents()
         entries[f"{name} panel"].trigger(); app.processEvents()
