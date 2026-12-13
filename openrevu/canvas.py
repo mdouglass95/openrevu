@@ -124,12 +124,11 @@ class Canvas(W.QGraphicsView):
             y += h + GAP
             maxw = max(maxw, w)
         self._page_ends = [r.bottom() + GAP / 2 for r in self._rects]
-        # Pages were added, removed, moved or turned: page numbers in the view history now name other pages, and the
-        # current page may be past the end (scrolling would have corrected it, but a document that fits does not scroll).
+        # A document that fits in view never scrolls, so nothing else pulls the current page back after a delete.
         self._cur_page = max(0, min(self._cur_page, len(self._rects) - 1))
         changed = self._structure is not None and structure != self._structure
         self._structure = structure
-        if changed:
+        if changed:                                   # the history names pages by number, and they moved
             self.history = ViewHistory()
             self.history_changed.emit()
         for i, r in enumerate(self._rects):
@@ -341,9 +340,8 @@ class Canvas(W.QGraphicsView):
 
     # ---------- coordinates ----------
     def page_at(self, scene_pt):
-        """The page whose rectangle, widened by half a gap above and below, holds scene_pt, or None. Pages run top to
-        bottom, so the first page that ends below the point is the candidate. Exactly on the line between two pages
-        both reach the point, and the next page may be the wider one, so that one is tried too."""
+        """The page whose rectangle, widened by half a gap above and below, holds scene_pt, or None. Exactly between two
+        pages both reach the point, and only one may be wide enough in x, so the next page is tried too."""
         i = bisect.bisect_left(self._page_ends, scene_pt.y())
         for j in (i, i + 1):
             if j < len(self._rects):

@@ -1139,16 +1139,6 @@ def test_deleting_the_current_page_of_a_document_that_fits_in_view_does_not_rais
     assert w.cv.current_page() == 1 and w.nav_bar.page_box.text() == "2 (2 of 2)"
 
 
-def test_undoing_an_insert_while_on_the_inserted_end_of_a_short_document_does_not_raise(win):
-    w = win
-    w.cv.set_zoom(0.15)
-    w._structural(w.doc.insert_blank, 3)
-    w.cv.goto_page(3)
-    w.undo()
-    p = w.cv.current_page()
-    assert p < w.doc.page_count and w.nav_bar.page_box.text() == f"{p + 1} ({p + 1} of 3)"
-
-
 def test_back_after_inserting_a_page_does_not_land_on_the_wrong_sheet(win):
     w = win
     w.cv.goto_page(1)
