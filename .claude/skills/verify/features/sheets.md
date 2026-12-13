@@ -32,6 +32,6 @@ Preconditions:
 
 ## Gotchas
 
-- The table fills only while the Sheets tab is the current left tab and the dock is visible. Click the tab with `s.panel("Sheets")` before reading the rows.
+- The table fills only while the Sheets panel is the open panel of the left dock. Click its access bar button with `s.panel("Sheets")` before reading the rows.
 - The Revision button only shows a status message (`Select a sheet in the Sheets panel first.`) when no row is selected. Select first.
 - The Add revision form is a custom dialog, not a static `QInputDialog`, so `s.answer` does not reach it. Use `s.modal`.

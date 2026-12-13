@@ -17,7 +17,7 @@ The user sets a page scale by dragging across a dimension they know, or by ratio
 ## How to get to it (user POV)
 
 - The **Measure** menu and the **Measure** tool group on the toolbar.
-- The Measurements panel (right side, ruler icon, View > Measurements panel, Alt+7).
+- The Measurements panel (right side, ruler icon, View > Measurements panel, Alt+8).
 
 ## Driving it with orv
 
