@@ -317,16 +317,34 @@ def test_format_scale_imperial_reads_architecturally(paper_in, real, unit, text)
     (1 / 25.4, 100, "mm", "1:100"),     # 1 mm on paper = 100 mm real
     (1 / 25.4, 0.05, "m", "1:50"),
     (1 / 2.54, 5, "cm", "1:5"),
+    (1 / 25.4, 10000, "mm", "1:10000"),     # fixed point, not 1:1e+04
+    (1 / 25.4, 250000, "mm", "1:250000"),
+    (1 / 25.4, 12345, "mm", "1:12345"),
+    (2 / 25.4, 1, "mm", "2:1"),             # an enlargement reads n:1, not 1:0.5
+    (15 / 25.4, 10, "mm", "1.5:1"),
+    (1 / 25.4, 1, "mm", "1:1"),
 ])
 def test_format_scale_metric_reads_as_a_ratio(paper_in, real, unit, text):
     from openrevu.core import Scale, format_scale
     assert format_scale(Scale.from_ratio(paper_in, real, unit)) == text
 
 
-def test_format_scale_falls_back_to_decimals_when_the_fraction_would_mislead():
-    """A calibrated scale is rarely a round architectural one: do not round it to 1/16 in and call it exact."""
-    from openrevu.core import Scale, format_scale
-    assert format_scale(Scale("ft", 0.2345 / 72)) == "1 in = 0.2345 ft"
+def test_format_scale_imperial_is_always_feet_and_inches_to_a_sixteenth():
+    """A dragged calibration is rarely a round scale. It still reads like a measurement does (feet_inches, 1/16 in)."""
+    from openrevu.core import Scale, feet_inches, format_scale
+    assert format_scale(Scale("ft", 0.2345 / 72)) == "1 in = 0'-2 13/16\""
+    drag = Scale.from_calibration((0, 0), (360.4, 0), 20, "ft")         # 47.947 in of drawing per paper inch
+    assert format_scale(drag) == "1 in = 3'-11 15/16\""
+    assert feet_inches(drag.unit_per_pt * 72 * 12) == "3' 11 15/16\""
+    assert format_scale(Scale.from_calibration((0, 0), (360, 0), 20, "ft")) == "1 in = 4'-0\""
+    assert "ft" not in format_scale(Scale("yd", 1.2345 / 72)) and "yd" not in format_scale(Scale("in", 3.3 / 72))
+
+
+def test_units_hold_inches_per_unit():
+    from openrevu.core import UNITS
+    assert UNITS["in"] == 1 and UNITS["ft"] == 12 and UNITS["yd"] == 36
+    assert UNITS["mm"] == pytest.approx(1 / 25.4) and UNITS["cm"] == pytest.approx(1 / 2.54)
+    assert UNITS["m"] == pytest.approx(39.3701, rel=1e-5)
 
 
 def test_format_scale_none_is_not_set():
