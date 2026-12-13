@@ -1,5 +1,6 @@
 import io
 import re
+import sys
 import tokenize
 from pathlib import Path
 
@@ -121,6 +122,7 @@ def test_mnemonics_are_underlined_only_while_alt_is_held(app):
     assert not underlined()
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="Qt turns off menu mnemonics on macOS: Alt+F opens nothing")
 def test_mnemonics_stay_underlined_in_a_menu_opened_with_alt(app):
     """Alt+F opens File; releasing Alt must not hide which letter picks which item."""
     from PyQt5.QtTest import QTest
