@@ -295,3 +295,37 @@ def test_undoing_the_creation_of_the_selected_markup_clears_the_selection_withou
     win.undo()                                           # the markup is gone: the bar syncs with no selection
     assert win.cv.selected is None and win.doc.markups() == []
     assert shown(win.lbl_doc_name) and not shown(win.btn_stroke)
+
+
+# ---------- No fill on a markup with no fill changes nothing ----------
+def add_ink(w):
+    w.doc.add_freehand(0, [(100, 100), (150, 150), (200, 120)])
+    w.cv.reload()
+    return w.doc.markups()[0]
+
+
+@pytest.mark.parametrize("make", [add_ink, add_rect], ids=["ink", "unfilled rectangle"])
+def test_no_fill_on_a_markup_without_a_fill_is_not_an_edit(win, make):
+    win.cv.select(make(win))
+    win.doc.modified = False
+    steps = win.doc.undo_steps
+    win._set_fill(None)
+    assert not win.doc.modified and win.doc.undo_steps == steps
+
+
+# ---------- a colour is remembered, and shown, only when the edit worked ----------
+@pytest.mark.parametrize("pick, button", [(lambda w, c: w._set_stroke(c), "btn_stroke"), (lambda w, c: w._set_fill(c), "btn_fill")],
+                         ids=["line", "fill"])
+def test_a_refused_colour_is_not_shown_on_the_swatch_or_kept_as_recent(win, pick, button):
+    win.cv.select(add_text_box(win))
+    pick(win, (0.0, 0.0, 1.0))
+    assert getattr(win, button).rgb != (0.0, 0.0, 1.0)
+    assert not win.prefs.get("recent_colors")
+
+
+def test_an_accepted_colour_on_the_selected_markup_shows_on_the_swatch_and_is_recent(win):
+    add_rect(win)
+    select_first_markup(win)
+    win._set_fill((0.0, 1.0, 0.0))
+    assert win.btn_fill.rgb == pytest.approx((0.0, 1.0, 0.0), abs=0.01)
+    assert win.prefs.get("recent_colors") == ["#00ff00"]
