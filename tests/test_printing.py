@@ -153,6 +153,8 @@ def peak_rss_mb():
         c = Counters(); c.cb = ctypes.sizeof(c)
         psapi, kernel32 = ctypes.WinDLL("psapi"), ctypes.WinDLL("kernel32")
         kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        # Without argtypes ctypes passes the handle, (HANDLE)-1, as a 32-bit int and overflows.
+        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
         if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb):
             return None
         return c.PeakWorkingSetSize / 2 ** 20
