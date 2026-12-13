@@ -180,10 +180,14 @@ QTabBar::tab:left:selected, QTabBar::tab:right:selected { border-bottom: 0; bord
 QTabBar::close-button { image: url($assets/close.png); subcontrol-position: right; border-radius: 3px; }
 QTabBar::close-button:hover { background: $raised; }
 
-QDockWidget { titlebar-close-icon: url($assets/close.png); titlebar-normal-icon: url($assets/float.png); }
-QDockWidget::title { background: $window; padding: 4px 6px; border-bottom: 1px solid $border; }
-QDockWidget::close-button, QDockWidget::float-button { background: transparent; border: 0; border-radius: 3px; padding: 1px; }
-QDockWidget::close-button:hover, QDockWidget::float-button:hover { background: $raised; }
+QWidget#panelHeader { background: $window; border-bottom: 1px solid $border; }
+QLabel[role="panelTitle"] { font-weight: 600; }
+QToolButton#panelSwitcher { padding: 0 4px; color: $muted; }
+QToolButton#panelSwitcher::menu-indicator { image: none; width: 0; }
+QToolBar[panelBar="true"] { padding: 2px; spacing: 2px; }
+QToolBar[panelBar="true"] QToolButton { padding: 5px; }
+QPushButton#sectionHeader { background: transparent; border: 0; border-radius: 3px; padding: 2px 2px; text-align: left; font-weight: 600; }
+QPushButton#sectionHeader:hover { background: $raised; }
 QMainWindow::separator { background: $window; width: 3px; height: 3px; }
 
 QAbstractItemView { background: $panel; border: 1px solid $border; outline: 0;

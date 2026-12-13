@@ -17,7 +17,7 @@ class SearchPanelMixin:
         self.search_list.itemClicked.connect(self._goto_hit)
         sl.addWidget(self.search_edit)
         sl.addWidget(self.search_list)
-        self._add_panel(self.left_tabs, sw, "Search", "search")
+        self.left_panels.add(sw, "Search", "search")
 
     def do_search(self):
         if not self._need_doc() or not self.search_edit.text():

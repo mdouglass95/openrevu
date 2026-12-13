@@ -17,40 +17,103 @@ def custom_text(v) -> str:
     return str(v)
 
 
+def _swatch_text(rgb) -> str:
+    """A coloured square and the hex of a PDF colour (floats 0..1), or "None"."""
+    if not rgb or len(rgb) != 3:
+        return "None"
+    hexa = "#" + "".join(f"{round(c * 255):02x}" for c in rgb)
+    return f'<span style="color:{hexa}">■</span> {hexa}'
+
+
+def _label(text: str) -> W.QLabel:
+    lbl = W.QLabel(text)
+    lbl.setProperty("role", "muted")
+    return lbl
+
+
+def _compact_form() -> W.QFormLayout:
+    """A label/value grid: muted labels on the left, the values filling the rest."""
+    form = W.QFormLayout()
+    form.setContentsMargins(0, 0, 0, 0)
+    form.setHorizontalSpacing(8)
+    form.setVerticalSpacing(4)
+    form.setLabelAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+    form.setFieldGrowthPolicy(W.QFormLayout.AllNonFixedFieldsGrow)
+    return form
+
+
+class Section(W.QWidget):
+    """A titled group of rows that folds away when its header is clicked."""
+
+    def __init__(self, title: str, form: W.QFormLayout):
+        super().__init__()
+        self.title = title
+        self.body = W.QWidget()
+        self.body.setLayout(form)
+        self.header = W.QPushButton(flat=True, objectName="sectionHeader")
+        self.header.clicked.connect(lambda: self.set_open(self.body.isHidden()))
+        col = W.QVBoxLayout(self)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(2)
+        col.addWidget(self.header)
+        col.addWidget(self.body)
+        self.set_open(True)
+
+    def set_open(self, on: bool):
+        self.body.setVisible(on)
+        self.header.setText(f"{'▾' if on else '▸'}  {self.title}")
+
+
 class PropertiesPanelMixin:
     """Mixed into Main: the Properties panel and custom columns."""
 
     def _build_properties_panel(self):
-        pw = W.QWidget()
-        pouter = W.QVBoxLayout(pw)
-        pform = W.QWidget()
-        pl = W.QFormLayout(pform)
-        pl.setContentsMargins(0, 0, 0, 0)
-        pouter.addWidget(pform)
-        pouter.addStretch(1)
         self.p_subject = W.QLineEdit()
-        self.p_comment = W.QPlainTextEdit(maximumHeight=80)
+        self.p_comment = W.QPlainTextEdit(maximumHeight=54)
         self.p_status = W.QComboBox()
         self.p_status.addItems([s or "(none)" for s in STATUSES])
-        self.p_replies = W.QListWidget(maximumHeight=110)
+        self.p_replies = W.QListWidget(maximumHeight=70)
         self.p_reply = W.QLineEdit(placeholderText="Write a reply, then press Enter")
-        self.p_info = W.QLabel("Select a markup to see its properties.")
+        self.p_info = _label("")
         self.p_info.setWordWrap(True)
-        self.p_info.setProperty("role", "muted")
-        pl.addRow(self.p_info)
-        self.p_custom_form = W.QFormLayout()          # one editor for each custom column
+        self.p_custom_form = _compact_form()          # one editor for each custom column
         self.p_custom_editors: dict = {}
         self._cols_sig = None
-        for lbl, w in (("Subject", self.p_subject), ("Comment", self.p_comment), ("Status", self.p_status)):
-            pl.addRow(lbl, w)
-        pl.addRow(self.p_custom_form)
-        for lbl, w in (("Replies", self.p_replies), ("", self.p_reply)):
-            pl.addRow(lbl, w)
+        general = _compact_form()
+        general.addRow(self.p_info)
+        general.addRow(_label("Subject"), self.p_subject)
+        general.addRow(_label("Status"), self.p_status)
+        general.addRow(_label("Comment"), self.p_comment)
+        general.addRow(self.p_custom_form)
+        general.addRow(_label("Replies"), self.p_replies)
+        general.addRow(self.p_reply)
+        # the Properties toolbar edits colour, width and opacity; this section shows what the markup has
+        self.p_appearance = {name: W.QLabel(textFormat=QtCore.Qt.RichText) for name in ("Line colour", "Fill colour", "Width", "Opacity")}
+        appearance = _compact_form()
+        for name, lbl in self.p_appearance.items():
+            appearance.addRow(_label(name), lbl)
+        self.p_sections = W.QWidget()
+        sl = W.QVBoxLayout(self.p_sections)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(6)
+        sl.addWidget(Section("General", general))
+        sl.addWidget(Section("Appearance", appearance))
+        self.p_empty = _label("Select a markup to see its properties.")
+        self.p_empty.setWordWrap(True)
+        body = W.QWidget()
+        bl = W.QVBoxLayout(body)
+        bl.setContentsMargins(8, 6, 8, 6)
+        bl.addWidget(self.p_empty)
+        bl.addWidget(self.p_sections)
+        bl.addStretch(1)
+        pw = W.QScrollArea(widgetResizable=True, frameShape=W.QFrame.NoFrame)
+        pw.setWidget(body)
+        self.p_sections.hide()
         self.p_subject.editingFinished.connect(lambda: self._prop(lambda m: m.set_subject(self.p_subject.text())))
         self.p_comment.installEventFilter(self)
         self.p_status.activated.connect(lambda i: self._prop(lambda m: m.set_status(STATUSES[i])))
         self.p_reply.returnPressed.connect(self._add_reply)
-        self._add_panel(self.right_tabs, pw, "Properties", "properties")
+        self.right_panels.add(pw, "Properties", "properties")
 
     def eventFilter(self, obj, ev):
         if obj is self.p_comment and ev.type() == QtCore.QEvent.FocusOut:
@@ -65,6 +128,8 @@ class PropertiesPanelMixin:
         for w in panel:
             w.setEnabled(m is not None)
         self.p_replies.clear()
+        self.p_empty.setVisible(m is None)
+        self.p_sections.setVisible(m is not None)
         if m is not None:
             try:
                 r = m.measurement()
@@ -81,12 +146,18 @@ class PropertiesPanelMixin:
                     (ed.setCurrentText if isinstance(ed, W.QComboBox) else ed.setText)(val)
                     ed.blockSignals(False)
                     ed.setEnabled(True)
+                a = m.annot
+                ap = self.p_appearance
+                ap["Line colour"].setText(_swatch_text(a.colors.get("stroke")))
+                ap["Fill colour"].setText(_swatch_text(a.colors.get("fill")))
+                ap["Width"].setText(f"{a.border.get('width', 1):g}")
+                ap["Opacity"].setText(f"{a.opacity if a.opacity >= 0 else 1:.2f}")
             except Exception:
                 pass
         else:
             for _col, ed in self.p_custom_editors.values():
                 ed.setEnabled(False)
-            self.p_info.setText("Select a markup to see its properties.")
+            self.p_info.setText("")
             self.p_subject.clear()
             self.p_comment.clear()
         for w in panel:
@@ -125,7 +196,7 @@ class PropertiesPanelMixin:
                 ed = W.QLineEdit(placeholderText="number" if col["type"] == "number" else "")
                 ed.editingFinished.connect(lambda n=col["name"], e=ed: self._commit_custom(n, e.text()))
             ed.setEnabled(False)
-            self.p_custom_form.addRow(col["name"], ed)
+            self.p_custom_form.addRow(_label(col["name"]), ed)
             self.p_custom_editors[col["name"]] = (col, ed)
 
     def _commit_custom(self, name, text):

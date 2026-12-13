@@ -15,7 +15,7 @@ class ThumbnailsPanelMixin:
         self.thumbs.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.thumbs.itemClicked.connect(lambda it: self.cv and self.cv.goto_page(self.thumbs.row(it)))
         self.thumbs.customContextMenuRequested.connect(self._thumb_menu)
-        self._add_panel(self.left_tabs, self.thumbs, "Thumbnails", "thumbnails")
+        self.left_panels.add(self.thumbs, "Thumbnails", "thumbnails")
 
     def refresh_thumbs(self):
         self.thumbs.clear()

@@ -26,7 +26,7 @@ class ToolChestPanelMixin:
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
         cl.addLayout(row)
-        self._add_panel(self.right_tabs, cw, "Tool Chest", "toolchest")
+        self.right_panels.add(cw, "Tool Chest", "toolchest")
         self._refresh_chest()
 
     def _refresh_chest(self):

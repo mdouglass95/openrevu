@@ -73,9 +73,9 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
 | Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
 | Properties toolbar | second row | line colour, fill colour, Width, Opacity, a pin ("Keep tool"). Extra boxes appear for Stamp, Count, and Volume. |
-| Left panel | left | five icon tabs (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets** |
-| Right panel | right | three icon tabs: **Properties, Tool Chest, Measurements** |
-| Markups List | bottom | a table of all markups |
+| Left panel | left | a narrow access bar of five 16 px icons (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets**. The open panel's icon is highlighted. Next to the bar, the panel header shows the open panel's name in bold, a **▾** menu that switches panels, and a close button. |
+| Right panel | right | the same, with three icons: **Properties, Tool Chest, Measurements** |
+| Markups List | bottom | the same, with one icon. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
 | Status bar | bottom | a message, then the page scale, the page number, and the zoom |
 | Start page | centre, when no file is open | Open, New from images, recent files |
 | Theme | View > Theme | **Dark** (the default) or **Light**. The change applies at once, and the choice is remembered at the next start. |
@@ -97,10 +97,10 @@ For each test, record **PASS**, **FAIL**, or **BLOCKED**, and notes. "Expect" sa
 
 **T01 Start page.** Start the program with no file.
 Expect: a start page with *OpenRevu*, **Open PDF…**, **New from images…**, a recent-files list, and quick-start text.
-The side panels are hidden. The Properties toolbar is greyed out.
+The side panels and their access bars are hidden. The Properties toolbar is greyed out.
 
 **T02 Open a file.** Click **Open PDF…** and open `plan_v1.pdf`.
-Expect: the file opens in a tab, fitted to the window width. The panels appear. The status bar shows
+Expect: the file opens in a tab, fitted to the window width. The panels and their access bars appear. The status bar shows
 `Scale: …`, `Page 1 of 3`, and a zoom. Close the file (tab × or Ctrl+W), then check the start page lists `plan_v1.pdf` under
 *Recent files*. Double-click it: it opens again.
 
@@ -131,14 +131,14 @@ scrolling may pause briefly but must not stutter all the time. Watch the program
 **T07 Pages.** Scroll through the pages. Use the page arrows, the page box (type `3`, Enter), PgUp, PgDown.
 Expect the page number in the toolbar and the status bar to follow what you see.
 
-**T08 Thumbnails.** Open the **Thumbnails** tab. Expect a small picture of each page. Click one: the view goes to it.
+**T08 Thumbnails.** Open the **Thumbnails** panel. Expect a small picture of each page. Click one: the view goes to it.
 Right-click a thumbnail: expect rotate, delete, insert-blank, and move options. Try **Rotate clockwise** on page 2,
 then Ctrl+Z.
 
 **T09 Search.** Press Ctrl+F. Search for `Rev one`. Expect 3 results listed, with yellow marks on the page.
 Click a result: the view goes there. Press F3 for the next result. Search for something that is not there: expect `0 match(es)`.
 
-**T10 Links and bookmarks.** Open `plan_v1.pdf`. In the **Bookmarks** tab click **Auto**: expect bookmarks `A-101`, `A-102`, `S-201`.
+**T10 Links and bookmarks.** Open `plan_v1.pdf`. In the **Bookmarks** panel click **Auto**: expect bookmarks `A-101`, `A-102`, `S-201`.
 Click one: the view goes to that page. Choose the **Link** tool (Insert group), drag a region on page 1, type `3`. Press H (Pan), then click inside that region.
 Expect the view to go to page 3 and the status bar to say so. Make another link with the address `https://example.org`:
 clicking it must open your browser.
@@ -179,13 +179,21 @@ Select a **Stamp** and press Ctrl+C: expect a message that it cannot be copied (
 **T19 Right-click menu.** Right-click a markup. Expect: Properties, Copy, Duplicate, Delete, Set status, Reply…, Add to Tool Chest….
 Try **Set status** > Accepted. Try **Reply…**.
 
-**T20 Review.** Select a markup. In the **Properties** tab set Subject, Comment, Status, and press Enter in the reply box.
+**T20 Review.** Select a markup. In the **Properties** panel set Subject, Comment, Status, and press Enter in the reply box.
 Expect the **Markups List** (bottom) to show them. Click a row: the markup is selected and the view moves to it.
-Use the filter box and the status filter. The list follows the filter box once you stop typing for a moment,
-or at once when you press Enter. Click column headers to sort. Drag a column border to widen it.
+Use the search box and the status filter. The list follows the search box once you stop typing for a moment,
+or at once when you press Enter. Click the clear button (×) in the search box: the box empties and every row is back. Click column headers to sort. Drag a column border to widen it.
 Point at a long comment: expect a tooltip with the whole text.
 Close the Markups List (View > Markups List), add a markup, then open the list again with Alt+9: the new markup is listed
 and the totals line includes it.
+
+**T20b Panel access bars.** Click each icon in the left, right and bottom access bars. Expect the panel to open, its icon
+highlighted, and the header to show its name. Click the highlighted icon again: the panel collapses and the bar stays.
+Open the **▾** menu in a header and pick another panel: it switches, and the bar highlight follows. Click the header's
+close button: the panel closes, and its icon in the bar lights no more. Drag a header to move the panel to another side of the window.
+Select a markup: the **Properties** panel shows **General** and **Appearance** sections. Click a section name to fold it.
+Select nothing: the panel shows only a muted "Select a markup to see its properties." Close the program with a file open
+and start it again: the panels are where you left them, and open a file to see them come back.
 
 **T21 Keep tool.** Click the pin in the Properties toolbar. Choose Rectangle and place three rectangles in a row.
 Expect the tool to stay on. Click the pin again: it goes back to single use.
@@ -217,14 +225,14 @@ Crop the page again to an area inside the box, draw a rectangle and press Ctrl+Z
 **T27 Feet and inches.** With a length on the page, open **Measure > Show feet and inches**. Expect the label to read like `20'` or `19' 11 1/2"`
 (the exact value depends on where you clicked; it must not be a decimal). The Markups List follows. Switch it off: decimals again. Ctrl+Z toggles it back.
 
-**T28 Measurements panel.** Open the **Measurements** tab. Expect the scale of the page, and a table of totals by subject.
+**T28 Measurements panel.** Open the **Measurements** panel. Expect the scale of the page, and a table of totals by subject.
 Click **Export summary (CSV)…** and open the file in a spreadsheet.
-Switch to the **Properties** tab, draw a new length, select a row in the Markups List, then switch back to **Measurements**.
+Switch to the **Properties** panel, draw a new length, select a row in the Markups List, then switch back to **Measurements**.
 Expect the new length counted in the table, and the Markups List row still selected.
 
 **T28a Revu scales and measurements.** Open `tests/data/revu/RevuTest.pdf`, which was calibrated and measured in Bluebeam Revu.
 Expect the status bar to show `Scale: 1 in = 8 ft (viewports on page)`. Measure a length inside each of the two small viewports on the
-right: it must use 1 in = 4 ft. Compare the Markups List and the **Measurements** tab with `RevuTest.csv` in the same folder: the four
+right: it must use 1 in = 4 ft. Compare the Markups List and the **Measurements** panel with `RevuTest.csv` in the same folder: the four
 Length Measurements (60', 30', 4', 1'-8"), the two Polylength Measurements (108'-3 1/2", 36'-1"), the Area Measurement (471.48 sq ft)
 and one Count Measurement of 7 must match. Change the page scale, save, close and open the file again: your scale must stay.
 Resize the 60' length a little: its value must stay near 60', because it keeps its own Revu scale. Then calibrate the
@@ -248,7 +256,7 @@ A **Count** marker must refuse to resize and say why.
 
 ### E. Sheets and revisions
 
-**T30 Sheets panel.** Open `plan_v1.pdf`. Open the **Sheets** tab (fifth icon on the left).
+**T30 Sheets panel.** Open `plan_v1.pdf`. Open the **Sheets** panel (fifth icon on the left).
 Expect three rows: `A-101`, `A-102`, `S-201`, with titles. Edit a title and a discipline (double-click the cell). Give a sheet a new number: its title stays. Try to give a sheet a number
 that another sheet already has: expect a clear message and the old value back.
 
@@ -289,7 +297,7 @@ Search for `Rev one` on that page: it must be gone. Save and reopen: still gone.
 
 **T40 OCR** (needs Tesseract). Open `scanned.pdf`. Search for `INVOICE`: no results. **Document > OCR**. Search again: expect a result.
 
-**T41 Layers.** Open the **Layers** tab on a file with layers (none are provided; if you have one, toggle a layer and check). Otherwise expect
+**T41 Layers.** Open the **Layers** panel on a file with layers (none are provided; if you have one, toggle a layer and check). Otherwise expect
 "This PDF has no layers."
 
 **T42 PDF/A** (needs Ghostscript). **File > Export as PDF/A…**, level `2b`. Expect a result message. If veraPDF is installed it says
@@ -300,10 +308,10 @@ Expect a report: status counts, a heading per page with the sheet number, and fo
 Check that nothing is cut off at the page edges. Try a very long comment (paste 100 lines).
 
 **T44 Custom columns.** Right-click the Markups List header, **Add column…**: name `Cost`, type `number`. Add another: `Trade`, type `choice`, choices `Electrical, Plumbing`.
-Select a markup: expect two new fields in the **Properties** tab. Type `1234567` in Cost and press Tab: expect `1234567` (not `1.23457e+06`).
+Select a markup: expect two new fields in the **Properties** panel. Type `1234567` in Cost and press Tab: expect `1234567` (not `1.23457e+06`).
 Type `abc`: expect a message and the old value back. Check the list columns and **File > Export markups list (CSV)…**.
 
-**T45 Tool Chest.** Open the **Tool Chest** tab. Expect groups (Shapes, Text & Review, Stamp & Sign, Insert, Measure, Stamps, My Tools).
+**T45 Tool Chest.** Open the **Tool Chest** panel. Expect groups (Shapes, Text & Review, Stamp & Sign, Insert, Measure, Stamps, My Tools).
 Click *Cloud*: that tool starts. Select a rectangle, click **Add selected**, name it: it appears in *My Tools*. Click it, then click the page: it is placed there.
 **File > Import Bluebeam tool set (.btx)…** `tools.btx`: expect "3 tool(s) imported, 1 skipped" and a details text that explains the stamp.
 The three tools appear in *My Tools* and can be placed.
@@ -403,7 +411,7 @@ warning says again that another program changed the file.
 
 Answer these as a person would. Write a sentence for each.
 
-1. Is anything cut off, overlapping, or too small to read? (Look at the toolbars, the panel tabs, the Sheets table, dialogs.)
+1. Is anything cut off, overlapping, or too small to read? (Look at the toolbars, the panel access bars and headers, the Sheets table, dialogs.)
 2. Do the icons mean what they say? Point at each to read its tooltip. Which icon is the hardest to understand?
    The Measure tools should read as measurements: dimension ticks and arrows for Length, a ruler for Calibrate, tally
    marks for Count. None should look like a plain hexagon, pentagon or map pin.
