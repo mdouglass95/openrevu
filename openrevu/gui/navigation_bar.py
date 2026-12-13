@@ -30,6 +30,33 @@ def page_from_text(text: str, labels: list[str]) -> int | None:
     return None
 
 
+class _RightEnd(W.QWidget):
+    """The labels at the right end of the bar. They get only the room the controls leave, and drop out from the first
+    rather than be clipped or pushed over the controls."""
+
+    def __init__(self, labels: list[W.QLabel]):
+        super().__init__()
+        self.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)   # adds nothing to the bar's minimum
+        self.labels = labels
+        row = W.QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addStretch(1)
+        for lbl in labels:
+            lbl.setProperty("role", "muted")
+            lbl.setContentsMargins(6, 0, 6, 0)
+            row.addWidget(lbl)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self.fit()
+
+    def fit(self):
+        widths = [lbl.sizeHint().width() for lbl in self.labels]
+        for i, lbl in enumerate(self.labels):
+            lbl.setVisible(sum(widths[i:]) <= self.width())
+
+
 class NavigationBar(W.QWidget):
     """Shows one canvas at a time (show_canvas) and drives it. The window calls show_canvas again whenever the canvas
     or its document reports a change."""
@@ -38,7 +65,7 @@ class NavigationBar(W.QWidget):
         super().__init__(parent)
         self.setObjectName("navigationBar")
         self.setAttribute(QtCore.Qt.WA_StyledBackground)
-        self.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Fixed)    # a narrow window clips the bar, not the panels
+        self.setSizePolicy(W.QSizePolicy.Preferred, W.QSizePolicy.Fixed)  # never narrower than its controls
         self.canvas: Canvas | None = None
         row = W.QHBoxLayout(self)
         row.setContentsMargins(4, 2, 4, 2)
@@ -46,7 +73,8 @@ class NavigationBar(W.QWidget):
         self.first_btn = self._button(row, "page-first", "First page (Ctrl+Home)", lambda c: c.goto_page(0))
         self.prev_btn = self._button(row, "page-up", "Previous page (PgUp)", lambda c: c.goto_page(c.current_page() - 1))
         self.page_box = W.QLineEdit()
-        self.page_box.setFixedWidth(170)
+        self.page_box.setMinimumWidth(110)       # `A-101 (12 of 40)` still fits; it gives way before anything overlaps
+        self.page_box.setMaximumWidth(170)
         self.page_box.setToolTip("Page label and position. Type a page label or number and press Enter.")
         self.page_box.returnPressed.connect(self._go_to_typed_page)
         self.page_box.editingFinished.connect(self._reset_page_box)     # leaving the box undoes an edit that was not entered
@@ -68,15 +96,12 @@ class NavigationBar(W.QWidget):
         self.zoom_in_btn = self._button(row, "zoom-in", "Zoom in (Ctrl+=)", lambda c: c.set_zoom(c.zoom * 1.25))
         self.fit_width_btn = self._button(row, "fit-width", "Fit width (Ctrl+0)", Canvas.fit_width)
         self.fit_page_btn = self._button(row, "fit-page", "Fit page (Ctrl+9)", Canvas.fit_page)
-        row.addStretch(1)
         self.size_lbl = W.QLabel()
         self.size_lbl.setToolTip("Page size")
         self.scale_lbl = W.QLabel()
         self.scale_lbl.setToolTip("Scale of this page")
-        for lbl in (self.size_lbl, self.scale_lbl):
-            lbl.setProperty("role", "muted")
-            lbl.setContentsMargins(6, 0, 6, 0)
-            row.addWidget(lbl)
+        self.info = _RightEnd([self.size_lbl, self.scale_lbl])       # the scale also shows in the status bar
+        row.addWidget(self.info)
         self.show_canvas(None)
 
     def _button(self, row, icon, tip, act) -> W.QToolButton:
@@ -108,6 +133,7 @@ class NavigationBar(W.QWidget):
         rect = d.doc[p].rect
         self.size_lbl.setText(f"{rect.width / 72:.2f} x {rect.height / 72:.2f} in")
         self.scale_lbl.setText(d.scale_label(p))
+        self.info.fit()                     # the text widths changed
 
     def _typing(self) -> bool:
         """The user has the page box and has changed its text, which a refresh must not overwrite."""
