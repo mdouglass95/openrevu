@@ -41,10 +41,6 @@ def _rgb(c: QtGui.QColor) -> Rgb:
     return (c.redF(), c.greenF(), c.blueF())
 
 
-def _has_fill(m) -> bool:
-    return bool(m.annot.colors.get("fill"))
-
-
 class PercentBox(W.QSpinBox):
     """A 0-100 % spin box in steps of 5. Callers read and write the 0-1 fraction the core stores."""
 
@@ -197,7 +193,7 @@ class PropertiesBarMixin:
         self._sync_props_bar()
 
     def _bar_for_document(self, has_doc: bool):
-        self.props_bar.setEnabled(has_doc)       # nothing to edit on the start page
+        self.props_bar.setVisible(has_doc)       # nothing to show or edit on the start page
         self._sync_props_bar()
 
     def _sync_props_bar(self):
@@ -236,11 +232,11 @@ class PropertiesBarMixin:
                 self.w_width.setValue(self.cv.width if self.cv else 1.5)
                 self.w_opacity.setFraction(self.cv.opacity if self.cv else 1.0)
             else:
-                colors = m.annot.colors
-                self.btn_stroke.set_color(tuple(colors["stroke"]) if colors.get("stroke") else None)
-                self.btn_fill.set_color(tuple(colors["fill"]) if _has_fill(m) else None)
-                self.w_width.setValue(m.annot.border.get("width", 1) or 1)
-                self.w_opacity.setFraction(m.annot.opacity if m.annot.opacity >= 0 else 1)
+                look = m.appearance
+                self.btn_stroke.set_color(look.stroke)
+                self.btn_fill.set_color(look.fill)
+                self.w_width.setValue(look.width)
+                self.w_opacity.setFraction(look.opacity)
         finally:
             for w in (self.w_width, self.w_opacity):
                 w.blockSignals(False)
@@ -284,7 +280,7 @@ class PropertiesBarMixin:
         """Selected markup if there is one, otherwise the default for new markups. None is `No fill`."""
         m = self._selected()
         if m is not None:
-            if rgb is None and not _has_fill(m):
+            if rgb is None and m.appearance.fill is None:
                 return                       # already no fill: not an edit
             if not self._prop(lambda m: m.set_colors(fill=() if rgb is None else rgb)):
                 return

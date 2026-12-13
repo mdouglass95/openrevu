@@ -101,8 +101,6 @@ def _assets_for(t: Tokens) -> Path:
         _glyph(root / "up.png", t.muted, lambda p: p.drawPolyline(poly([pt(5, 12), pt(10, 7), pt(15, 12)])))
         _glyph(root / "close.png", t.muted,
                lambda p: (p.drawLine(pt(5, 5), pt(15, 15)), p.drawLine(pt(15, 5), pt(5, 15))))
-        _glyph(root / "float.png", t.muted,
-               lambda p: (p.drawRect(QtCore.QRectF(4, 7, 9, 9)), p.drawPolyline(poly([pt(7, 5), pt(16, 5), pt(16, 13)]))))
         _assets[t.name] = root
     return _assets[t.name]
 

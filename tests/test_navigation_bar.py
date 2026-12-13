@@ -193,3 +193,24 @@ def test_the_box_follows_the_page_while_it_has_focus_but_is_not_being_edited(app
     bar.canvas.goto_page(3)
     refresh(bar)
     assert bar.page_box.text() == "A-104 (4 of 4)"
+
+
+def test_a_narrow_bar_drops_the_page_size_then_the_scale_and_never_overlaps(bar, app):
+    """A narrow centre (wide side panels) gives the bar less room than it asks for. The labels at the right end go
+    first, page size before scale (the status bar shows the scale too), so no two controls draw over each other."""
+    host = QtWidgets.QWidget()                   # in the window the bar is a child, so its layout cannot widen it
+    QtWidgets.QVBoxLayout(host).addWidget(bar)
+    host.layout().setContentsMargins(0, 0, 0, 0)
+    host.show()
+    seen = []
+    for width in range(1100, bar.minimumSizeHint().width() - 1, -10):     # the bar is never narrower than its controls
+        host.resize(width, bar.sizeHint().height())
+        app.processEvents()
+        assert bar.width() == width
+        seen.append((bar.size_lbl.isVisible(), bar.scale_lbl.isVisible()))
+        shown = sorted((w for w in bar.findChildren(QtWidgets.QWidget) if w.isVisible() and w.parent() is bar),
+                       key=lambda w: w.x())
+        for left, right in zip(shown, shown[1:]):
+            assert left.geometry().right() < right.x(), (width, left, right)
+    assert seen[0] == (True, True) and seen[-1] == (False, False)
+    assert (False, True) in seen and (True, False) not in seen      # the size goes first

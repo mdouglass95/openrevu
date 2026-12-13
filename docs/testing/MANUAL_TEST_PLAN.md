@@ -77,7 +77,7 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Right panel | right | the same, with three icons: **Properties, Tool Chest, Measurements** |
 | Access bars | left, right, status bar row | A panel's icons are in the bar of the side its dock is on. Move a dock to another side and its icons follow. A floating dock keeps its icons where they were. The bars have no hide switch: right-click a tool bar and the list has no access bar entry. |
 | Markups List | bottom | the same, with one icon. Its icon sits at the left end of the status bar row, so it takes no row of its own. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
-| Navigation bar | under the drawing, above the Markups List | first page, previous page, the **page box** (`A-101 (1 of 3)`: the page label, or the number when the file has no labels, and the position), next page, last page, **Back** and **Forward**, zoom out, the zoom box, zoom in, fit width, fit page. At the right end: the page size (`17.00 x 11.00 in`) and the page's scale. It is hidden on the start page. |
+| Navigation bar | under the drawing, above the Markups List | first page, previous page, the **page box** (`A-101 (1 of 3)`: the page label, or the number when the file has no labels, and the position), next page, last page, **Back** and **Forward**, zoom out, the zoom box, zoom in, fit width, fit page. At the right end: the page size (`17.00 x 11.00 in`) and the page's scale. Widen the side panels until the centre is narrow: the page size goes first, then the scale, and no two controls overlap. It is hidden on the start page. |
 | Status bar | bottom | the Markups List icon, then a message, then the pointer position on the page, then the scale. The restricted-PDF notice sits at the right when it applies. |
 | Start page | centre, when no file is open | Open, New from images, recent files |
 | Theme | View > Theme | **Dark** (the default) or **Light**. The change applies at once, and the choice is remembered at the next start. |
@@ -98,7 +98,7 @@ For each test, record **PASS**, **FAIL**, or **BLOCKED**, and notes. "Expect" sa
 ### A. Start, open, close
 
 **T01 Start page.** Start the program with no file.
-Expect: a start page with *OpenRevu*, **Open PDF…**, **New from images…**, a recent-files list, and quick-start text.
+Expect: a start page with *OpenRevu*, **Open PDF…**, **New from images…**, a recent-files list, and quick-start text. The Properties toolbar row is hidden until a file is open.
 The side panels and their access bars are hidden. The Properties toolbar is greyed out.
 
 **T02 Open a file.** Click **Open PDF…** and open `plan_v1.pdf`.
