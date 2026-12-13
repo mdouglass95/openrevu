@@ -1,32 +1,40 @@
-"""A panel area: the panels that share one dock, the access bar that opens them and the header that names the open one.
+"""Panel areas and the access bars that open them.
 
-One `PanelArea` is the single record of its panels (name, icon, widget). The access bar, the header's switcher menu
-and `show` all read that list, so a panel added to an area shows up in all three."""
+A `PanelArea` is one dock with the panels that share it. Its `panels` dict is the single record of them: the access
+bar's icon, the header's switcher entry and `show` all read it, so a panel added to an area shows up in all three.
+
+The access bars belong to the window's dock areas, not to the panel areas. A panel area's icons sit in the bar of the
+dock area its dock is in now, so moving a dock moves its icons."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Callable
 
 from PyQt5 import QtCore, QtWidgets as W
 
 from ...icons import tool_icon
 from ...theme import ICON_PX
 
+Qt = QtCore.Qt
 
-@dataclass(frozen=True)
+
+@dataclass
 class Panel:
-    name: str
-    icon: str
     widget: W.QWidget
+    bar_action: W.QAction            # the icon in the access bar
+    menu_action: W.QAction           # the entry in the header's switcher menu
+    on_shown: Callable[[], None] | None = None     # called when the panel becomes shown, not on each change around it
+    was_shown: bool = field(default=False, init=False)
 
 
 class PanelHeader(W.QWidget):
     """Replaces the dock title bar: the open panel's name in bold, a ▾ menu that switches panels, and a close button.
     It sits in the dock's title bar slot, so dragging it still moves the dock."""
 
-    def __init__(self, area: "PanelArea"):
+    def __init__(self, close: Callable[[], None]):
         super().__init__()
         self.setObjectName("panelHeader")
-        self.setAttribute(QtCore.Qt.WA_StyledBackground)
+        self.setAttribute(Qt.WA_StyledBackground)
         row = W.QHBoxLayout(self)
         row.setContentsMargins(8, 2, 2, 2)
         row.setSpacing(2)
@@ -38,74 +46,123 @@ class PanelHeader(W.QWidget):
         self.switcher.setMenu(self.menu)
         self.close_button = W.QToolButton(icon=tool_icon("close"), toolTip="Close panel")
         self.close_button.setIconSize(QtCore.QSize(ICON_PX, ICON_PX))
-        self.close_button.clicked.connect(area.dock.close)
+        self.close_button.clicked.connect(lambda _=False: close())
         row.addWidget(self.title)
         row.addWidget(self.switcher)
         row.addStretch(1)
         row.addWidget(self.close_button)
 
 
+class AccessBars:
+    """One flat icon bar for each dock area (left, right, bottom). The left and right bars are tool bars at the window
+    edges. The bottom bar is not in the tool bar area: the status bar row holds it (see StatusBarMixin), so that it
+    spends no row of its own. Nobody can hide a bar, so no panel is out of reach."""
+
+    def __init__(self, main: W.QMainWindow):
+        self.areas: list[PanelArea] = []
+        self.bars: dict[int, W.QToolBar] = {}
+        for dock_area, toolbar_area, name in ((Qt.LeftDockWidgetArea, Qt.LeftToolBarArea, "Left"),
+                                              (Qt.RightDockWidgetArea, Qt.RightToolBarArea, "Right"),
+                                              (Qt.BottomDockWidgetArea, None, "Bottom")):
+            bar = W.QToolBar(f"{name} access bar")
+            bar.setObjectName(f"{name} access bar")
+            bar.setProperty("panelBar", True)
+            bar.setMovable(False)
+            bar.setFloatable(False)
+            bar.setIconSize(QtCore.QSize(ICON_PX, ICON_PX))
+            if toolbar_area is not None:
+                main.addToolBar(toolbar_area, bar)
+            self.bars[dock_area] = bar
+        self._visible = True
+
+    def rehome(self):
+        """Put each panel area's icons in the bar of the dock area its dock is in."""
+        for bar in self.bars.values():
+            for act in bar.actions():
+                bar.removeAction(act)
+                if act.isSeparator():
+                    act.deleteLater()
+        for area in self.areas:
+            bar = self.bars[area.home]
+            if bar.actions():
+                bar.addSeparator()
+            bar.addActions([p.bar_action for p in area.panels.values()])
+        self._show()
+
+    def set_visible(self, on: bool):
+        """The start page has no panels, so no bars."""
+        self._visible = on
+        self._show()
+
+    def _show(self):
+        for bar in self.bars.values():
+            bar.setVisible(self._visible and bool(bar.actions()))
+
+
 class PanelArea(QtCore.QObject):
-    """One dock with its access bar. Showing a panel opens the dock; clicking the open panel's icon closes it again,
-    and the bar stays so that the panel can be reopened."""
+    """One dock with its panels. Showing a panel opens the dock; clicking the open panel's icon closes it again, and
+    the access bar stays so that the panel can be reopened."""
 
-    changed = QtCore.pyqtSignal()     # the open panel changed, or the dock was shown or hidden
-
-    def __init__(self, main: W.QMainWindow, title: str, dock_area, bar_area):
+    def __init__(self, main: W.QMainWindow, title: str, dock_area, bars: AccessBars):
         super().__init__(main)
-        self.panels: list[Panel] = []
+        self.main, self.bars = main, bars
+        self.panels: dict[str, Panel] = {}
+        self._home = dock_area
+        self._open_before_suspend: bool | None = None
         self.stack = W.QStackedWidget()
         self.dock = W.QDockWidget(title, main)
         self.dock.setObjectName(title)      # the saved window layout finds the dock by this name
         self.dock.setWidget(self.stack)
         self.dock.setFeatures(W.QDockWidget.DockWidgetClosable | W.QDockWidget.DockWidgetMovable)
-        self.header = PanelHeader(self)
+        self.header = PanelHeader(self.dock.close)
         self.dock.setTitleBarWidget(self.header)
         main.addDockWidget(dock_area, self.dock)
-        self.bar = W.QToolBar(f"{title} access bar", main)
-        self.bar.setObjectName(f"{title} access bar")
-        self.bar.setProperty("panelBar", True)
-        self.bar.setMovable(False)
-        self.bar.setFloatable(False)
-        self.bar.setIconSize(QtCore.QSize(ICON_PX, ICON_PX))
-        main.addToolBar(bar_area, self.bar)
-        self._actions: dict[str, W.QAction] = {}
-        self._group = W.QActionGroup(self)       # the switcher menu's check marks
+        bars.areas.append(self)
         self.stack.currentChanged.connect(self._sync)
         self.dock.visibilityChanged.connect(self._sync)
+        self.dock.dockLocationChanged.connect(lambda _area: bars.rehome())
+
+    @property
+    def home(self):
+        """The dock area the dock sits in, and so the bar its icons are in. A floating dock keeps its last one."""
+        where = self.main.dockWidgetArea(self.dock)
+        if where != Qt.NoDockWidgetArea:
+            self._home = where
+        return self._home
 
     @property
     def current(self) -> str:
         """The name of the panel the area is set to, open or not."""
-        i = self.stack.currentIndex()
-        return self.panels[i].name if i >= 0 else ""
+        widget = self.stack.currentWidget()
+        return next((name for name, p in self.panels.items() if p.widget is widget), "")
 
     def shown(self, name: str) -> bool:
         """The user's choice (isHidden), not isVisible: a window that is not on screen still counts as shown."""
         return self.current == name and not self.dock.isHidden()
 
-    def has(self, name: str) -> bool:
-        return name in self._actions
-
-    def add(self, widget: W.QWidget, name: str, icon: str):
-        self.panels.append(Panel(name, icon, widget))
-        act = self.bar.addAction(tool_icon(icon), name)
-        act.setCheckable(True)
-        act.setToolTip(name)
-        act.triggered.connect(lambda _=False, n=name: self.toggle(n))
-        self._actions[name] = act
-        pick = self.header.menu.addAction(tool_icon(icon), name)
-        pick.setCheckable(True)
-        pick.setActionGroup(self._group)
-        pick.triggered.connect(lambda _=False, n=name: self.show(n))
+    def add(self, widget: W.QWidget, name: str, icon: str, on_shown: Callable[[], None] | None = None):
+        bar_action = W.QAction(tool_icon(icon), name, self)
+        bar_action.setCheckable(True)
+        bar_action.setToolTip(name)
+        bar_action.triggered.connect(lambda _=False: self.toggle(name))
+        menu_action = self.header.menu.addAction(tool_icon(icon), name)
+        menu_action.setCheckable(True)
+        menu_action.triggered.connect(lambda _=False: self.show(name))
+        panel = self.panels[name] = Panel(widget, bar_action, menu_action)
         self.stack.addWidget(widget)         # the first panel added becomes the current one, and syncs
+        panel.on_shown = on_shown            # set after that sync, so that building an area calls no hook
+        self.bars.rehome()
 
-    def show(self, name: str):
-        """Open the dock on panel `name`."""
-        self.stack.setCurrentWidget(next(p.widget for p in self.panels if p.name == name))
+    def show(self, name: str) -> bool:
+        """Open the dock on panel `name`. False when this area has no such panel."""
+        panel = self.panels.get(name)
+        if panel is None:
+            return False
+        self.stack.setCurrentWidget(panel.widget)
         self.dock.show()
         self.dock.raise_()
         self._sync()
+        return True
 
     def toggle(self, name: str):
         """The access bar's click: open the panel, or collapse the dock when that panel is already open."""
@@ -114,11 +171,28 @@ class PanelArea(QtCore.QObject):
         else:
             self.show(name)
 
+    def suspend(self):
+        """Hide the dock for the start page, and remember whether it was open."""
+        if self._open_before_suspend is None:
+            self._open_before_suspend = not self.dock.isHidden()
+            self.dock.hide()
+
+    def resume(self):
+        """Bring the dock back as it was before `suspend`."""
+        if self._open_before_suspend is not None:
+            self.dock.setVisible(self._open_before_suspend)
+            self._open_before_suspend = None
+
     def _sync(self, *_):
         cur = self.current
         self.header.title.setText(cur)
-        for p in self.panels:
-            self._actions[p.name].setChecked(self.shown(p.name))
-        for pick in self._group.actions():
-            pick.setChecked(pick.text() == cur)
-        self.changed.emit()
+        became_shown = []
+        for name, p in self.panels.items():
+            shown = self.shown(name)
+            p.bar_action.setChecked(shown)
+            p.menu_action.setChecked(name == cur)
+            if shown and not p.was_shown and p.on_shown:
+                became_shown.append(p.on_shown)
+            p.was_shown = shown
+        for hook in became_shown:
+            hook()

@@ -175,8 +175,6 @@ QTabBar { background: $window; }
 QTabBar::tab { background: $window; color: $muted; padding: 4px 10px; border: 0; border-bottom: 2px solid transparent; }
 QTabBar::tab:hover { background: $raised; color: $text; }
 QTabBar::tab:selected { background: $panel; color: $text; border-bottom: 2px solid $accent; }
-QTabBar::tab:left, QTabBar::tab:right { padding: 5px 4px; border-bottom: 0; border-left: 2px solid transparent; }
-QTabBar::tab:left:selected, QTabBar::tab:right:selected { border-bottom: 0; border-left: 2px solid $accent; }
 QTabBar::close-button { image: url($assets/close.png); subcontrol-position: right; border-radius: 3px; }
 QTabBar::close-button:hover { background: $raised; }
 
@@ -186,6 +184,8 @@ QToolButton#panelSwitcher { padding: 0 4px; color: $muted; }
 QToolButton#panelSwitcher::menu-indicator { image: none; width: 0; }
 QToolBar[panelBar="true"] { padding: 2px; spacing: 2px; }
 QToolBar[panelBar="true"] QToolButton { padding: 5px; }
+QStatusBar QToolBar[panelBar="true"] { padding: 0 2px; margin: 0; }
+QStatusBar QToolBar[panelBar="true"] QToolButton { padding: 1px 4px; }
 QPushButton#sectionHeader { background: transparent; border: 0; border-radius: 3px; padding: 2px 2px; text-align: left; font-weight: 600; }
 QPushButton#sectionHeader:hover { background: $raised; }
 QMainWindow::separator { background: $window; width: 3px; height: 3px; }

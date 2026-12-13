@@ -62,8 +62,7 @@ class Main(
         self.setAcceptDrops(True)
         g, s = self.prefs.get("geometry"), self.prefs.get("state")
         if g and s:
-            self.restoreGeometry(g)
-            self.restoreState(s)
+            self._restore_layout(g, s)
         self._sync_central()
         self.statusBar().showMessage("Open a PDF to begin (Ctrl+O)")
         self._autosave_rev: dict = {}           # document id -> the revision that was last written

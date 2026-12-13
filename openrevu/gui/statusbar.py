@@ -4,6 +4,7 @@ from __future__ import annotations
 from PyQt5 import QtCore, QtWidgets as W
 
 from ..canvas import PX_PER_PT
+from .panels.widgets import ElidedLabel
 
 
 class StatusBarMixin:
@@ -11,6 +12,18 @@ class StatusBarMixin:
 
     def _build_statusbar(self):
         sb = self.statusBar()
+        # The bottom access bar sits at the left end of the row. Qt hides every ordinary item while a message shows,
+        # and draws the message at the left. A permanent item that takes the whole row leaves it no room, so the
+        # message is shown in a label beside the bar instead (messageChanged also carries menu hints).
+        self.status_message = ElidedLabel(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
+        lead = W.QWidget()
+        row = W.QHBoxLayout(lead)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.access_bars.bars[QtCore.Qt.BottomDockWidgetArea])
+        row.addWidget(self.status_message, 1)
+        sb.addPermanentWidget(lead, 1)
+        sb.messageChanged.connect(self.status_message.setText)
         self.lbl_scale, self.lbl_page, self.lbl_zoom = W.QLabel(), W.QLabel(), W.QLabel()
         for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
             sb.addPermanentWidget(lbl)

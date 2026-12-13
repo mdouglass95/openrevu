@@ -1,30 +1,13 @@
 """The Markups List and the Measurements panel that is filled with it."""
 from __future__ import annotations
 
-from PyQt5 import QtCore, QtGui, QtWidgets as W
+from PyQt5 import QtCore, QtWidgets as W
 
 from ...core import STATUSES, unit_label
 from ...icons import tool_icon
 from ...theme import ROW_PX
 from .properties import custom_text
-
-
-class ElidedLabel(W.QLabel):
-    """A label that gives up its width before it gives up the layout, and shows the full text as its tooltip."""
-
-    def __init__(self):
-        super().__init__()
-        self.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
-        self.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-
-    def setText(self, text):
-        super().setText(text)
-        self.setToolTip(text)
-
-    def paintEvent(self, _ev):
-        p = QtGui.QPainter(self)
-        p.setPen(self.palette().color(QtGui.QPalette.WindowText))
-        p.drawText(self.rect(), int(self.alignment()), self.fontMetrics().elidedText(self.text(), QtCore.Qt.ElideRight, self.width()))
+from .widgets import ElidedLabel, muted
 
 
 class MarkupsListPanelMixin:
@@ -53,7 +36,7 @@ class MarkupsListPanelMixin:
         b = W.QPushButton("Export summary (CSV)…")
         b.clicked.connect(lambda: self._export("summary"))
         ml.addWidget(b)
-        self.right_panels.add(mw, "Measurements", "measure")
+        self.right_panels.add(mw, "Measurements", "measure", on_shown=self._refresh_markups_if_stale)
 
     def _build_markups_list(self):
         self._rows: list = []                 # the markup behind each Markups List row
@@ -72,8 +55,7 @@ class MarkupsListPanelMixin:
         self.mk_filter.textChanged.connect(lambda t: self.mk_filter_clear.setVisible(bool(t)))
         self.mk_status = W.QComboBox()
         self.mk_status.addItems(["Any status"] + [s or "(none)" for s in STATUSES])
-        self.totals = ElidedLabel()
-        self.totals.setProperty("role", "muted")
+        self.totals = muted(ElidedLabel())
         frow.addWidget(self.mk_filter, 1)
         frow.addWidget(self.mk_status)
         frow.addWidget(self.totals, 3)
@@ -103,10 +85,8 @@ class MarkupsListPanelMixin:
         self.mk_filter.returnPressed.connect(self.refresh_markups)
         self.mk_status.currentIndexChanged.connect(self.refresh_markups)
         mkl.addWidget(self.mk_table)
-        self.bottom_panels.add(mkw, "Markups List", "Note")
+        self.bottom_panels.add(mkw, "Markups List", "Note", on_shown=self._refresh_markups_if_stale)
         self._list_stale = self._meas_stale = False    # refresh_markups skipped a hidden part: fill it when shown
-        for area in (self.bottom_panels, self.right_panels):
-            area.changed.connect(self._refresh_markups_if_stale)
 
     def _markups_list_shown(self):
         return self.bottom_panels.shown("Markups List")
