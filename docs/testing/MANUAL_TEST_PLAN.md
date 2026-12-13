@@ -75,8 +75,9 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Properties toolbar | second row | line colour, fill colour, Width, Opacity, a pin ("Keep tool"). Extra boxes appear for Stamp, Count, and Volume. |
 | Left panel | left | a narrow access bar of five 16 px icons (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets**. The open panel's icon is highlighted. Next to the bar, the panel header shows the open panel's name in bold, a **▾** menu that switches panels, and a close button. |
 | Right panel | right | the same, with three icons: **Properties, Tool Chest, Measurements** |
-| Markups List | bottom | the same, with one icon. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
-| Status bar | bottom | a message, then the page scale, the page number, and the zoom |
+| Access bars | left, right, status bar row | A panel's icons are in the bar of the side its dock is on. Move a dock to another side and its icons follow. A floating dock keeps its icons where they were. The bars have no hide switch: right-click a tool bar and the list has no access bar entry. |
+| Markups List | bottom | the same, with one icon. Its icon sits at the left end of the status bar row, so it takes no row of its own. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
+| Status bar | bottom | the Markups List icon, then a message, then the page scale, the page number, and the zoom |
 | Start page | centre, when no file is open | Open, New from images, recent files |
 | Theme | View > Theme | **Dark** (the default) or **Light**. The change applies at once, and the choice is remembered at the next start. |
 
@@ -184,16 +185,23 @@ Expect the **Markups List** (bottom) to show them. Click a row: the markup is se
 Use the search box and the status filter. The list follows the search box once you stop typing for a moment,
 or at once when you press Enter. Click the clear button (×) in the search box: the box empties and every row is back. Click column headers to sort. Drag a column border to widen it.
 Point at a long comment: expect a tooltip with the whole text.
-Close the Markups List (View > Markups List), add a markup, then open the list again with Alt+9: the new markup is listed
+Close the Markups List (View > Markups List, or the × in its header), add a markup, then open the list again with Alt+9: the new markup is listed
 and the totals line includes it.
 
 **T20b Panel access bars.** Click each icon in the left, right and bottom access bars. Expect the panel to open, its icon
 highlighted, and the header to show its name. Click the highlighted icon again: the panel collapses and the bar stays.
 Open the **▾** menu in a header and pick another panel: it switches, and the bar highlight follows. Click the header's
-close button: the panel closes, and its icon in the bar lights no more. Drag a header to move the panel to another side of the window.
+close button: the panel closes, and its icon in the bar lights no more. Drag a header to move the panel to another side of the window:
+its icons leave the old bar and appear in the bar on the new side (the bottom bar is the left end of the status bar). Float a panel:
+its icons stay where they were. The View menu lists all nine panels with Alt+1 to Alt+9, from Thumbnails to Markups List.
+Show a status message (for example, save a file): the Markups List icon stays beside it. Open the Sheets panel, then minimise and
+restore the window: the sheet list does not flicker or reload.
 Select a markup: the **Properties** panel shows **General** and **Appearance** sections. Click a section name to fold it.
+Appearance shows the line and fill colour as a swatch and a hex value ("None" when the markup has no fill), the width, and the
+opacity. They match the Properties toolbar. A grey or CMYK colour shows as the RGB it draws as.
 Select nothing: the panel shows only a muted "Select a markup to see its properties." Close the program with a file open
-and start it again: the panels are where you left them, and open a file to see them come back.
+and start it again: the panels are where you left them, and open a file to see them come back. If an earlier version left
+every panel hidden (it saved the layout while on the start page), the panels now open at the default layout.
 
 **T21 Keep tool.** Click the pin in the Properties toolbar. Choose Rectangle and place three rectangles in a row.
 Expect the tool to stay on. Click the pin again: it goes back to single use.
