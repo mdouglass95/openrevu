@@ -240,7 +240,7 @@ def test_properties_toolbar_edits_selection_or_defaults(win):
     m = w.doc.markups()[0]
     assert tuple(m.annot.colors["stroke"]) == (0.0, 0.0, 1.0)
     w.cv.select(m)                                  # selected: edits that markup only
-    w._set_stroke((0.0, 1.0, 0.0)); w.w_width.setValue(5.0); w.w_opacity.setValue(0.5)
+    w._set_stroke((0.0, 1.0, 0.0)); w.w_width.setValue(5.0); w.w_opacity.setValue(50)
     m2 = w.doc.markups()[0]
     assert tuple(m2.annot.colors["stroke"]) == (0.0, 1.0, 0.0) and m2.annot.border["width"] == 5.0
     assert w.color == (0.0, 0.0, 1.0)               # default unchanged

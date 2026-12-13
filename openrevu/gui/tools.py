@@ -20,6 +20,10 @@ SHORTCUTS = {"Select": "V", "Pan": "H", "Rectangle": "R", "Ellipse": "E", "Line"
 
 PERSISTENT_TOOLS = {"Count"}  # these stay active after each placement
 
+# Tools that draw with the Properties bar's line colour, fill, width and opacity (see Canvas._create_markup).
+# Every other tool ignores them, so with one of those active and nothing selected the bar names the document.
+STYLED_TOOLS = {"Rectangle", "Ellipse", "Line", "Arrow", "Polyline", "Cloud", "Pen", "Highlight", "Text", "Callout", "Stamp"}
+
 STAMPS = ["APPROVED", "REVIEWED", "REJECTED", "DRAFT", "FOR CONSTRUCTION", "VOID", "AS BUILT", "CONFIDENTIAL"]
 
 TOOL_HINTS = {
