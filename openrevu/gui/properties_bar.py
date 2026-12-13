@@ -1,4 +1,4 @@
-"""The Properties toolbar. It has two modes, picked by one function from the open document, the selection and the active tool."""
+"""The Properties toolbar. It has two modes, picked by one function from the selection and the active tool."""
 from __future__ import annotations
 
 from enum import Enum
