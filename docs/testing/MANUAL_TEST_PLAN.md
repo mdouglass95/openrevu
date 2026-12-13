@@ -133,13 +133,18 @@ scrolling may pause briefly but must not stutter all the time. Watch the program
 **T07 Pages.** Scroll through the pages. Use the page arrows, the first and last page buttons, PgUp, PgDown, Ctrl+Home and Ctrl+End.
 Expect the page box in the navigation bar to follow what you see. Type `3` in the page box and press Enter: the view goes to page 3.
 Type a page label such as `a-102` (any capitals): the view goes to that page. Type nonsense, or a number past the last page: nothing moves and the old text comes back.
+Click in the page box and type half a label, then scroll the page with the mouse wheel: the box keeps what you typed until you press Enter or click elsewhere.
+On a short file, zoom out until every page fits, go to the last page, then delete it (Document menu): the page box moves to the new last page and no error appears.
 
 **T07a Back and forward.** Click a thumbnail, a bookmark or a search hit, follow a link, or use the page arrows, then click **Back** (or Alt+Left).
 Expect the view you left, at the same zoom and scroll position. Click **Forward** (Alt+Right) to return. Scrolling and zooming alone do not add steps.
 A jump after going back drops the steps that were ahead. Each open file has its own history. Back and Forward are dimmed when there is nowhere to go.
+Insert, delete, rotate or move a page, or undo one of those, after a few jumps: Back and Forward are dimmed, because the saved views name pages that moved.
+Drawing a markup, undoing it, saving, and zooming leave the history alone.
 
-**T07b Pointer position.** Move the pointer over a page. Expect `(x, y)` at the right of the status bar, in inches from the page's top left corner
-(on a 17 x 11 in sheet the bottom right corner reads about `(17.00, 11.00)`). Move it off the page or out of the window: the position clears.
+**T07b Pointer position.** Move the pointer over a page. Expect `(x, y)` in the status bar, left of the scale, in inches from the page's top left corner
+(on a 17 x 11 in sheet the bottom right corner reads about `(17.00, 11.00)`). Move it off the page, into the gap between pages, or out of the window: the position clears.
+The scale beside it stays where it is as the numbers change length.
 
 **T08 Thumbnails.** Open the **Thumbnails** panel. Expect a small picture of each page. Click one: the view goes to it.
 Right-click a thumbnail: expect rotate, delete, insert-blank, and move options. Try **Rotate clockwise** on page 2,
@@ -223,10 +228,13 @@ Expect the tool to stay on. Click the pin again: it goes back to single use.
 Use `plan_v1.pdf`, page 1.
 
 **T23 Calibrate.** Open the **Measure** group, choose **Calibrate scale**. Drag along the dimension line from its left end (about x=100) to its
-right end (about x=460). Type `20` and choose `ft`. Choose "This page". Expect the status bar to show `Scale: 1 in = 4'-0"`, and the right end of the navigation bar to show `1 in = 4'-0"`. Another page you did not calibrate shows `not set`.
+right end (about x=460). Type `20` and choose `ft`. Choose "This page". Expect the status bar to show `Scale: 1 in = 4'-0"` and the right end of the navigation bar to show `1 in = 4'-0"`. A drag is never exact to the point, so the scale is rounded
+to 1/16 in, the same way measurements are, and may read `4'-0 1/16"` or `3'-11 15/16"`. Another page you did not calibrate shows `not set`.
+Then choose **Set scale by ratio…** and enter `0.25`, `1`, `ft` for this page: both places change at once to `1 in = 4'-0"`. Metric scales read `1:100` (or `1:10000`, not `1:1e+04`),
+and an enlargement such as 2 mm of paper to 1 mm real reads `2:1`.
 
 **T24 Length, perimeter, area, angle, count.** Use **Length** (click points, double-click to finish) along the dimension line:
-expect about **20 ft** and a label on the page. Try **Perimeter**, **Area** (draw round room 1), **Rectangle area**, **Ellipse area**,
+expect about **20 ft** and a label on the page. Between clicks a dashed line follows the pointer from the last point. Try **Perimeter**, **Area** (draw round room 1), **Rectangle area**, **Ellipse area**,
 **Volume** (set *Depth* in the toolbar first), **Diameter**, **Angle** (3 clicks), and **Count** (click 5 times; type a group name such as
 `Door` in the box first). Expect a label for each and correct values. Count stays on until you pick Select (press V).
 

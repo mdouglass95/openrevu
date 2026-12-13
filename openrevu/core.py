@@ -176,7 +176,10 @@ def _architectural(inches: float) -> str:
         return "0'-" + text
     if text.endswith("'"):
         return text + '-0"'
-    return text.replace("' ", "'-")
+    feet, _, rest = text.partition("' ")
+    if "/" in rest and " " not in rest:         # a fraction alone: 4' 1/16" reads 4'-0 1/16"
+        rest = "0 " + rest
+    return f"{feet}'-{rest}"
 
 
 def _ratio_number(x: float) -> str:

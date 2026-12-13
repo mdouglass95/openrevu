@@ -411,6 +411,7 @@ class DocumentOps:
             self.doc.set_scale(sc, reset_pages=True)
         else:
             self.doc.set_scale(sc, page=self.cv.current_page())
+        self._after_change()
         self.statusBar().showMessage("Scale set")
 
     def show_scales(self):

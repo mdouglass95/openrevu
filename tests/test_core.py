@@ -337,6 +337,9 @@ def test_format_scale_imperial_is_always_feet_and_inches_to_a_sixteenth():
     assert format_scale(drag) == "1 in = 3'-11 15/16\""
     assert feet_inches(drag.unit_per_pt * 72 * 12) == "3' 11 15/16\""
     assert format_scale(Scale.from_calibration((0, 0), (360, 0), 20, "ft")) == "1 in = 4'-0\""
+    assert format_scale(Scale("ft", 48.0625 / 12 / 72)) == "1 in = 4'-0 1/16\""       # no inches, a fraction: the 0 stays
+    assert format_scale(Scale("ft", 48.5 / 12 / 72)) == "1 in = 4'-0 1/2\""
+    assert format_scale(Scale("ft", 52.0625 / 12 / 72)) == "1 in = 4'-4 1/16\""
     assert "ft" not in format_scale(Scale("yd", 1.2345 / 72)) and "yd" not in format_scale(Scale("in", 3.3 / 72))
 
 
