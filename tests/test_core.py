@@ -296,3 +296,73 @@ def test_appearance_converts_grey_and_cmyk_colours_to_rgb(pdf):
     a = doc.markups()[0].appearance
     assert a.stroke == (0.5, 0.5, 0.5)
     assert a.fill == pytest.approx((0.0, 0.5, 0.5))
+
+
+@pytest.mark.parametrize("paper_in, real, unit, text", [
+    (0.25, 1, "ft", "1 in = 4'-0\""),
+    (0.125, 1, "ft", "1 in = 8'-0\""),
+    (3 / 32, 1, "ft", "1 in = 10'-8\""),
+    (1, 1, "ft", "1 in = 1'-0\""),
+    (1, 6, "in", "1 in = 0'-6\""),
+    (1, 1, "in", "1 in = 0'-1\""),
+    (1, 100.5, "in", "1 in = 8'-4 1/2\""),
+    (1, 1, "yd", "1 in = 3'-0\""),
+])
+def test_format_scale_imperial_reads_architecturally(paper_in, real, unit, text):
+    from openrevu.core import Scale, format_scale
+    assert format_scale(Scale.from_ratio(paper_in, real, unit)) == text
+
+
+@pytest.mark.parametrize("paper_in, real, unit, text", [
+    (1 / 25.4, 100, "mm", "1:100"),     # 1 mm on paper = 100 mm real
+    (1 / 25.4, 0.05, "m", "1:50"),
+    (1 / 2.54, 5, "cm", "1:5"),
+])
+def test_format_scale_metric_reads_as_a_ratio(paper_in, real, unit, text):
+    from openrevu.core import Scale, format_scale
+    assert format_scale(Scale.from_ratio(paper_in, real, unit)) == text
+
+
+def test_format_scale_falls_back_to_decimals_when_the_fraction_would_mislead():
+    """A calibrated scale is rarely a round architectural one: do not round it to 1/16 in and call it exact."""
+    from openrevu.core import Scale, format_scale
+    assert format_scale(Scale("ft", 0.2345 / 72)) == "1 in = 0.2345 ft"
+
+
+def test_format_scale_none_is_not_set():
+    from openrevu.core import format_scale
+    assert format_scale(None) == "not set"
+
+
+def test_a_scale_is_set_once_the_default_or_the_page_has_one(pdf):
+    d = Document(pdf)
+    assert not d.scale_is_set(0) and not d.scale_is_set(1)
+    d.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    assert d.scale_is_set(0) and not d.scale_is_set(1)
+    d.set_scale(Scale("in", 1 / 72))                       # 1:1 in inches is a scale the user chose
+    assert d.scale_is_set(1)
+
+
+def test_a_page_set_to_the_unset_value_is_still_set(pdf):
+    """Scale() is what an untouched page has; a page the user set to it explicitly keeps its own entry."""
+    d = Document(pdf)
+    d.set_scale(Scale(), page=0)
+    assert d.scale_is_set(0) and not d.scale_is_set(1)
+
+
+def test_scale_label_names_the_page_and_the_default_scale(pdf):
+    d = Document(pdf)
+    assert d.scale_label(0) == d.scale_label() == "not set"
+    d.set_scale(Scale.from_ratio(0.125, 1, "ft"))
+    assert d.scale_label() == d.scale_label(1) == "1 in = 8'-0\""
+    d.set_scale(Scale.from_ratio(1 / 25.4, 100, "mm"), page=0)
+    assert d.scale_label(0) == "1:100" and d.scale_label(1) == "1 in = 8'-0\""
+
+
+def test_a_page_scale_set_to_the_unset_value_survives_a_save_and_reopen(pdf, tmp_path):
+    d = Document(pdf)
+    d.set_scale(Scale(), page=0)
+    out = str(tmp_path / "saved.pdf")
+    d.save(out)
+    again = Document(out)
+    assert again.scale_is_set(0) and not again.scale_is_set(1)

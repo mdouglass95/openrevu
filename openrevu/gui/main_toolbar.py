@@ -1,14 +1,11 @@
-"""The main toolbar: tool actions and groups, zoom and page navigation."""
+"""The main toolbar: file and edit buttons, the tool actions and the tool groups."""
 from __future__ import annotations
 
 from PyQt5 import QtCore, QtGui, QtWidgets as W
 
 from .. import theme
-from ..canvas import PX_PER_PT, ZOOM_MAX_PCT, ZOOM_MIN_PCT
 from ..icons import tool_icon
 from .tools import LABELS, PERSISTENT_TOOLS, SHORTCUTS, TOOL_GROUPS, TOOL_HINTS
-
-ZOOMS = [25, 50, 75, 100, 125, 150, 200, 300, 400]
 
 
 class MainToolbarMixin:
@@ -78,60 +75,6 @@ class MainToolbarMixin:
             btn.setToolTip(f"{title}: click to use the current tool, or open the list.")
             self.group_buttons[title] = btn
             tb.addWidget(btn)
-        tb.addSeparator()
-        # zoom
-        zo = tb.addAction(tool_icon("zoom-out"), "Zoom out")
-        zo.setToolTip("Zoom out (Ctrl+-)")
-        zo.triggered.connect(lambda: self.cv and self.cv.set_zoom(self.cv.zoom / 1.25))
-        self.zoom_box = W.QComboBox(editable=True)
-        self.zoom_box.setFixedWidth(84)
-        self.zoom_box.addItems([f"{z}%" for z in ZOOMS])
-        self.zoom_box.setCurrentText("100%")
-        self.zoom_box.activated.connect(lambda _i: self._zoom_from_box())
-        self.zoom_box.lineEdit().editingFinished.connect(self._zoom_from_box)
-        tb.addWidget(self.zoom_box)
-        zi = tb.addAction(tool_icon("zoom-in"), "Zoom in")
-        zi.setToolTip("Zoom in (Ctrl+=)")
-        zi.triggered.connect(lambda: self.cv and self.cv.set_zoom(self.cv.zoom * 1.25))
-        for text, icon, tip, fn in (("Fit width", "fit-width", "Fit width (Ctrl+0)", lambda: self.cv and self.cv.fit_width()),
-                                    ("Fit page", "fit-page", "Fit page (Ctrl+9)", lambda: self.cv and self.cv.fit_page())):
-            a = tb.addAction(tool_icon(icon), text)
-            a.setToolTip(tip)
-            a.triggered.connect(lambda _=False, f=fn: f())
-        tb.addSeparator()
-        # page navigation
-        pv = tb.addAction(tool_icon("page-up"), "Previous page")
-        pv.setToolTip("Previous page (PgUp)")
-        pv.triggered.connect(lambda: self.cv and self.cv.goto_page(self.cv.current_page() - 1))
-        self.page_spin = W.QSpinBox(minimum=1, maximum=1)
-        self.page_spin.setFixedWidth(64)
-        self.page_lbl = W.QLabel(" / 0 ")
-        tb.addWidget(self.page_spin)
-        tb.addWidget(self.page_lbl)
-        nx = tb.addAction(tool_icon("page-down"), "Next page")
-        nx.setToolTip("Next page (PgDown)")
-        nx.triggered.connect(lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1))
-        self.page_spin.editingFinished.connect(lambda: self.cv and self.cv.goto_page(self.page_spin.value() - 1))
-
-    def _sync_nav(self, zoom_pct: int, page: int, page_count: int):
-        """Show the current zoom and page (0-based) in the toolbar without firing their edit signals."""
-        self.zoom_box.blockSignals(True)
-        self.zoom_box.setCurrentText(f"{zoom_pct}%")
-        self.zoom_box.blockSignals(False)
-        self.page_spin.blockSignals(True)
-        self.page_spin.setMaximum(max(1, page_count))
-        self.page_spin.setValue(page + 1)
-        self.page_spin.blockSignals(False)
-        self.page_lbl.setText(f" / {page_count} ")
-
-    def _zoom_from_box(self):
-        if not self.cv:
-            return
-        try:
-            pct = float(self.zoom_box.currentText().strip().rstrip("%"))
-        except ValueError:
-            return self._update_status_widgets()
-        self.cv.set_zoom(max(ZOOM_MIN_PCT, min(ZOOM_MAX_PCT, pct)) / 100 * PX_PER_PT)
 
     def set_tool(self, name, announce=True):
         if name in self.tool_actions:

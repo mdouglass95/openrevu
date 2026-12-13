@@ -227,3 +227,82 @@ def test_selection_follows_its_markup_to_a_new_page_number(app, tmp_path, change
     change(cv.doc)
     cv.reload()
     assert cv.selected is not None and (cv.selected.xref, cv.selected.page_no) == (xref, new_page)
+
+
+def move_mouse(cv, pos):
+    """Send a mouse move, no button down, to viewport position pos. (QTest.mouseMove moves the real cursor, and an
+    offscreen cursor that is already there sends nothing.)"""
+    ev = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(pos), QtCore.Qt.NoButton, QtCore.Qt.NoButton,
+                           QtCore.Qt.NoModifier)
+    QtWidgets.QApplication.sendEvent(cv.viewport(), ev)
+
+
+def hover(cv, pno, pt):
+    """Move the mouse over PDF point pt of page pno."""
+    move_mouse(cv, cv.mapFromScene(cv._to_scene(pno, pt)))
+
+
+def test_moving_the_mouse_over_a_page_reports_the_point_in_page_inches(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 2)
+    seen = []
+    cv.cursor_moved.connect(lambda p, x, y: seen.append((p, x, y)))
+    cv.set_zoom(1.0)
+    hover(cv, 0, (144, 72))
+    p, x, y = seen[-1]
+    assert p == 0 and x == pytest.approx(2.0, abs=0.05) and y == pytest.approx(1.0, abs=0.05)
+
+
+def test_the_cursor_between_pages_or_off_the_view_reports_that_it_left(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 2)
+    left = []
+    cv.cursor_left.connect(lambda: left.append(1))
+    cv.set_zoom(1.0)
+    hover(cv, 0, (144, 72))
+    assert not left
+    move_mouse(cv, cv.mapFromScene(QtCore.QPointF(5, cv._rects[0].bottom() + 7)))    # in the gap
+    assert left
+    left.clear()
+    QtWidgets.QApplication.sendEvent(cv.viewport(), QtCore.QEvent(QtCore.QEvent.Leave))
+    assert left
+
+
+def test_a_jump_to_another_page_can_be_undone_with_back_and_redone_with_forward(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 4)
+    cv.set_zoom(1.0)
+    cv.verticalScrollBar().setValue(120)
+    start = cv.view()
+    changes = []
+    cv.history_changed.connect(lambda: changes.append(1))
+    assert not cv.can_back and not cv.can_forward
+    cv.goto_page(3)
+    assert cv.can_back and not cv.can_forward and changes
+    cv.back()
+    assert cv.view() == start and cv.current_page() == 0
+    assert cv.can_forward and not cv.can_back
+    cv.forward()
+    assert cv.current_page() == 3 and cv.can_back
+
+
+def test_back_restores_the_zoom_the_reader_had(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 3)
+    cv.set_zoom(2.0)
+    cv.goto_page(2)
+    cv.set_zoom(0.5)
+    cv.back()
+    assert cv.zoom == pytest.approx(2.0) and cv.current_page() == 0
+
+
+def test_scrolling_and_zooming_alone_do_not_fill_the_history(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 3)
+    cv.verticalScrollBar().setValue(300)
+    cv.set_zoom(2.0)
+    cv.fit_width()
+    assert not cv.can_back
+
+
+def test_following_a_page_link_is_a_jump(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 3)
+    cv.set_zoom(1.0)
+    cv.doc.add_link_goto(0, fitz.Rect(100, 100, 200, 150), 2)
+    cv._follow_link(0, (150, 120))
+    assert cv.current_page() == 2 and cv.can_back

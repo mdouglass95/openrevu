@@ -166,6 +166,35 @@ def format_value(kind: str, val: float, unit: str, style: str = "decimal", denom
     return f"{val:.2f} {unit_label(kind, unit)}"
 
 
+_INCHES_PER_UNIT = {"mm": 1 / 25.4, "cm": 1 / 2.54, "m": 1 / 0.0254, "in": 1.0, "ft": 12.0, "yd": 36.0}
+_METRIC_UNITS = ("mm", "cm", "m")
+
+
+def _architectural(inches: float) -> str | None:
+    """12' 6 1/2" as Revu prints a scale (12'-6 1/2"), or None if rounding to 1/16 in would change the value."""
+    if abs(round(inches * 16) / 16 - inches) > inches * 1e-4:
+        return None
+    text = feet_inches(inches, 16)
+    if "'" not in text:
+        return "0'-" + text
+    if text.endswith("'"):
+        return text + '-0"'
+    return text.replace("' ", "'-")
+
+
+def format_scale(scale: Scale | None) -> str:
+    """How a page's scale reads on a drawing: 1 in = 4'-0" for 1/4 in = 1 ft, 1:100 for a metric scale. None is a
+    page with no scale. A scale that is no round architectural one is printed in its own unit."""
+    if scale is None:
+        return "not set"
+    per_paper_in = scale.unit_per_pt * 72                       # real units per inch of paper
+    inches = per_paper_in * _INCHES_PER_UNIT[scale.unit]        # real inches per inch of paper
+    if scale.unit in _METRIC_UNITS:
+        return f"1:{inches:.4g}"
+    text = _architectural(inches)
+    return f"1 in = {text}" if text else f"1 in = {per_paper_in:.4g} {scale.unit}"
+
+
 def _same_rect(a, b, tol=0.5) -> bool:
     return all(abs(x - y) <= tol for x, y in zip(a, b))
 
@@ -1067,6 +1096,17 @@ class Document(SheetOps, PageOps):
 
     def scale_for(self, pno: int) -> Scale:
         return self.page_scales.get(pno, self.default_scale)
+
+    def scale_label(self, pno: int | None = None) -> str:
+        """The scale of page `pno` (the default scale for None) as format_scale prints it: not set, 1 in = 4'-0", 1:100."""
+        if pno is None:
+            return format_scale(self.default_scale if self.default_scale != Scale() else None)
+        return format_scale(self.scale_for(pno) if self.scale_is_set(pno) else None)
+
+    def scale_is_set(self, pno: int) -> bool:
+        """False for a page that was never calibrated: scale_for then returns the untouched Scale(), which is 1:1 paper
+        printed in feet and not a scale anyone chose. A page that was set, even to that value, has its own entry."""
+        return pno in self.page_scales or self.default_scale != Scale()
 
     def fmt(self, kind: str, val: float, unit: str) -> str:
         """Format a measurement with this document's unit style."""
