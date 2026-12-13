@@ -7,12 +7,10 @@ from PyQt5 import QtCore, QtGui, QtWidgets as W
 
 from .. import theme
 from ..icons import tool_icon
-from .tools import STAMPS
+from .tools import STAMPS, STYLED_TOOLS
 
 Rgb = tuple[float, float, float]      # 0-1 per channel, as the core stores it
 
-# Tools that place no markup: with one of these active and nothing selected, the bar names the document.
-NO_MARKUP_TOOLS = {"Select", "Pan", "Snapshot", "CopyText"}
 STANDARD_COLORS: list[Rgb] = [(1.0, 0.0, 0.0), (1.0, 0.5, 0.0), (1.0, 0.85, 0.0), (0.0, 0.7, 0.2), (0.0, 0.75, 0.85),
                               (0.0, 0.3, 1.0), (0.5, 0.2, 0.8), (1.0, 0.2, 0.7), (0.0, 0.0, 0.0), (0.5, 0.5, 0.5),
                               (0.8, 0.8, 0.8), (1.0, 1.0, 1.0)]
@@ -25,10 +23,9 @@ class BarMode(Enum):
     PROPERTIES = "properties"      # the selected markup's, or the active tool's, line, fill, width and opacity
 
 
-def bar_mode(has_doc: bool, selected, tool: str | None) -> BarMode:
-    if has_doc and (selected is not None or tool not in NO_MARKUP_TOOLS):
-        return BarMode.PROPERTIES
-    return BarMode.DOCUMENT
+def bar_mode(tool: str | None, has_selection: bool) -> BarMode:
+    """`tool` is None when no document is open."""
+    return BarMode.PROPERTIES if has_selection or tool in STYLED_TOOLS else BarMode.DOCUMENT
 
 
 def _qcolor(rgb: Rgb) -> QtGui.QColor:
@@ -184,7 +181,7 @@ class PropertiesBarMixin:
         self.act_keep = pt.addAction(tool_icon("keep"), "Keep tool")
         self.act_keep.setCheckable(True)
         self.act_keep.setToolTip("Keep the tool selected after you place a markup.\nOff: the tool returns to Select, so you can adjust the markup.")
-        self._show_tool_options("Select")
+        self._sync_props_bar()
 
     def _saved_recent_hexes(self) -> list[str]:
         v = self.prefs.get("recent_colors", [])
@@ -195,13 +192,18 @@ class PropertiesBarMixin:
         self._sync_props_bar()
 
     def _sync_props_bar(self):
-        """Pick the bar's mode from the document, the selection and the tool, then fill it from the markup or the defaults."""
+        """The one place that decides what the bar shows: its mode from the selection and the tool, the tool's own options
+        from the tool, then the fields from the markup or the defaults."""
         cv = self.cv
         m = cv.selected if cv else None
-        mode = bar_mode(cv is not None, m, cv.tool if cv else None)
+        tool = cv.tool if cv else None
+        mode = bar_mode(tool, m is not None)
         for md, actions in self._bar_mode_actions.items():
             for a in actions:
                 a.setVisible(md is mode)
+        for key, actions in self.opt_widgets.items():
+            for a in actions:
+                a.setVisible(key == tool)
         self._show_document_info()
         self._show_properties(m)             # also while hidden: the fields must be right when a tool or a selection shows them
 
@@ -238,13 +240,6 @@ class PropertiesBarMixin:
         """A new canvas draws with what the Properties toolbar shows."""
         cv.color, cv.fill, cv.width, cv.opacity = self.color, self.fill_color, self.w_width.value(), self.w_opacity.value() / 100
         cv.stamp_text, cv.count_group, cv.depth = self.w_stamp.currentText(), self.w_group.text(), self.w_depth.value()
-
-    def _show_tool_options(self, tool: str):
-        """The active tool changed: show its options and let the bar pick its mode again."""
-        for key, acts in self.opt_widgets.items():
-            for a in acts:
-                a.setVisible(key == tool)
-        self._sync_props_bar()
 
     def _each_canvas(self, attr, value):
         for cv in self._canvases():

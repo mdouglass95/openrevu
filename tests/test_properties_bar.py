@@ -42,13 +42,34 @@ def menu_texts(btn):
 
 
 # ---------- the mode is one explicit value ----------
-def test_bar_mode_is_picked_from_document_selection_and_tool():
+def test_bar_mode_is_picked_from_the_tool_and_the_selection():
     from openrevu.gui.properties_bar import BarMode, bar_mode
-    assert bar_mode(False, None, None) is BarMode.DOCUMENT
-    assert bar_mode(True, None, "Select") is BarMode.DOCUMENT
-    assert bar_mode(True, None, "Pan") is BarMode.DOCUMENT
-    assert bar_mode(True, None, "Rectangle") is BarMode.PROPERTIES
-    assert bar_mode(True, object(), "Select") is BarMode.PROPERTIES
+    assert bar_mode(None, False) is BarMode.DOCUMENT                   # no document
+    assert bar_mode("Select", False) is BarMode.DOCUMENT
+    assert bar_mode("Pan", False) is BarMode.DOCUMENT
+    assert bar_mode("Rectangle", False) is BarMode.PROPERTIES
+    assert bar_mode("Select", True) is BarMode.PROPERTIES
+    assert bar_mode("Calibrate", True) is BarMode.PROPERTIES           # a selection always shows its markup
+
+
+# Each tool the app defines, by whether it draws with the bar's line, fill, width and opacity. A new tool fails
+# test_every_tool_is_classified_for_the_bar until it is listed here, and in STYLED_TOOLS when it is styled.
+STYLED = {"Rectangle", "Ellipse", "Line", "Arrow", "Polyline", "Cloud", "Pen", "Highlight", "Text", "Callout", "Stamp"}
+UNSTYLED = {"Select", "Pan", "Underline", "Strikeout", "Squiggly", "Note", "Signature", "Redact", "Image", "Snapshot",
+            "CopyText", "Link", "Calibrate", "Length", "Perimeter", "Area", "Fill", "RectArea", "EllipseArea", "Volume",
+            "Diameter", "Angle", "Count", "Viewport"}
+
+
+def test_every_tool_is_classified_for_the_bar(win):
+    assert set(win.tool_actions) == STYLED | UNSTYLED and not STYLED & UNSTYLED
+
+
+@pytest.mark.parametrize("tool", sorted(STYLED | UNSTYLED))
+def test_the_bar_shows_the_properties_only_for_the_tools_that_use_them(win, tool):
+    win.set_tool(tool)
+    assert shown(win.btn_stroke) == (tool in STYLED)
+    assert shown(win.lbl_doc_name) == (tool not in STYLED)
+    win.cv.select(None)
 
 
 def test_nothing_selected_with_select_active_shows_the_file_name_and_page_count(win):
