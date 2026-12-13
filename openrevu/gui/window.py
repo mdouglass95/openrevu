@@ -142,10 +142,7 @@ class Main(
     def _selection_changed(self):
         """The selected markup changed, or may have: show it in the Properties panel and the Properties toolbar."""
         self._load_props()
-        try:
-            self._sync_props_bar(self._selected())
-        except Exception:      # same tolerance as _load_props: the markup can be gone after an undo
-            pass
+        self._sync_props_bar()
 
     def set_theme(self, name: str):
         """Switch the whole window to a theme and remember the choice for the next start."""

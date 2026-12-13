@@ -115,9 +115,11 @@ class PropertiesPanelMixin:
             fn(m)
         except ERRORS as e:
             self.statusBar().showMessage(str(e))
-            return self._load_props()          # put the stored value back into the field that was refused
+            self.cv.reload()                   # the edit was rolled back, so `m` is stale: re-find the selection and reload the fields
+            return False
         self.cv.invalidate([m.page_no])
         self._after_change()
+        return True
 
     def _rebuild_custom_fields(self):
         """One editor per custom column in the Properties panel. Rebuilt only when the columns change."""
