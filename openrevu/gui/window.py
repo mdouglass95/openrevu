@@ -135,7 +135,7 @@ class Main(
         """The selected markup changed, or may have: show it in the Properties panel and the Properties toolbar."""
         self._load_props()
         try:
-            self._sync_props_bar(self._selected())
+            self._sync_props_bar()
         except Exception:      # same tolerance as _load_props: the markup can be gone after an undo
             pass
 

@@ -86,7 +86,7 @@ The window follows the Revu workflow.
 | **Start page** | Shows when no file is open. Use it to open a file or pick a recent file. |
 | **Toolbar** | Open, save, undo, redo, Select, Pan, tool groups, zoom, and page buttons. |
 | **Tool groups** | **Shapes**, **Text & Review**, **Stamp & Sign**, and **Measure**. Each button remembers the last tool that you used. Click the small chevron beside it to see all tools in the group. |
-| **Properties toolbar** | Line colour, fill colour, width, and opacity. It changes the selected markup. If no markup is selected, it sets the values for new markups. |
+| **Properties toolbar** | Line and fill colour, width, and opacity. It changes the selected markup. With a drawing tool active and nothing selected, it sets the values for new markups. With Select active and nothing selected, it shows the file name and page count. |
 | **Left panel** | Thumbnails, Bookmarks, Search, and Layers. |
 | **Right panel** | Properties, Tool Chest, and Measurements. |
 | **Markups List** | A table of all markups, below the page. |
