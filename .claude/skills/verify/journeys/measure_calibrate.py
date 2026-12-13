@@ -21,6 +21,9 @@ def journey(s):
     s.answer(("getDouble", 20), ("getItem", "ft"), ("getItem", "This page"))
     s.drag(0, (100, 150), (460, 150))
     s.check(s.status().startswith("Scale set: 20.0 ft"), f"status confirms the scale: {s.status()!r}")
+    shown = s.w.lbl_scale.text()
+    s.check(re.fullmatch(r"Scale: 1 in = (3'-11 15/16|4'-0|4'-0 1/16)\"", shown) is not None, f"status bar scale: {shown!r}")
+    s.check(s.w.nav_bar.scale_lbl.text() == shown.removeprefix("Scale: "), "navigation bar shows the same scale")
 
     # length along the same line
     s.tool("Length")

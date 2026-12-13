@@ -8,7 +8,7 @@ With no file, OpenRevu shows a start page with Open PDF, New from images, and Re
 - `open-dialog`: Open PDF (button, File > Open…, Ctrl+O) opens one or more files, each in its own tab.
 - `open-password`: a protected file asks for its password and asks again after a wrong one.
 - `open-dedupe`: opening a file that is already open switches to its tab.
-- `page-nav`: PgDown / PgUp, View > Next page / Previous page, and the page box in the toolbar.
+- `page-nav`: PgDown / PgUp, View > Next page / Previous page, and the page box in the navigation bar (it takes a page label or number).
 - `zoom`: View > Zoom in / Zoom out / Fit width / Fit page (Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+9).
 - `close-tab`: the tab ×, File > Close tab, Ctrl+W. The start page comes back after the last tab closes.
 - `recent`: closed files are listed under Recent files, and double-clicking one opens it.

@@ -1173,3 +1173,12 @@ def test_the_pointer_position_has_a_fixed_width_so_the_scale_beside_it_does_not_
     assert len(set(scale_x)) == 1
     widest = w.lbl_coords.fontMetrics().horizontalAdvance("(000.00, 000.00)")      
     assert w.lbl_coords.width() >= widest
+
+
+def test_setting_a_scale_by_ratio_updates_the_scale_shown_at_once(win, monkeypatch):
+    w = win
+    assert w.lbl_scale.text() == "Scale: not set"
+    monkeypatch.setattr(w, "_form_dialog", lambda *a, **k: {"Paper inches": "0.25", "Real length": "1", "Unit": "ft"})
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getItem", staticmethod(lambda *a, **k: ("This page", True)))
+    w.scale_ratio()
+    assert w.lbl_scale.text() == "Scale: 1 in = 4'-0\"" and w.nav_bar.scale_lbl.text() == "1 in = 4'-0\""
