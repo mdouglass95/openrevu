@@ -192,6 +192,7 @@ class Main(
                 return ev.ignore()
         recovery.wait()                         # no write may still be running when the app quits
         self.prefs.set("geometry", self.saveGeometry())
+        self._show_docks(True)                  # closing the tabs hid the panels: save the layout the user had
         self.prefs.set("state", self.saveState())
         ev.accept()
 

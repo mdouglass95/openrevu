@@ -24,7 +24,7 @@ class BookmarksPanelMixin:
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
         bl.addLayout(row)
-        self._add_panel(self.left_tabs, bw, "Bookmarks", "bookmark")
+        self.left_panels.add(bw, "Bookmarks", "bookmark")
 
     def refresh_toc(self):
         self.toc.clear()
