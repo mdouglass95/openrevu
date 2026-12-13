@@ -35,4 +35,5 @@ class Prefs:
         return [p for p in self.get_list("recent") if os.path.exists(p)]
 
     def add_recent(self, path: str):
-        self.push_recent("recent", os.path.abspath(path), 10)
+        path = os.path.abspath(path)
+        self.set("recent", ([path] + [p for p in self.recent() if p != path])[:10])     # gone files hold no slot
