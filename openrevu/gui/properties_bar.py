@@ -212,6 +212,8 @@ class PropertiesBarMixin:
         """Show markup `m`'s colours, width and opacity, or with None the defaults for new markups."""
         for w in (self.w_width, self.w_opacity):
             w.blockSignals(True)
+        self.btn_stroke.setEnabled(m is None or m.kind != "FreeText")       # PyMuPDF takes no line or fill colour on text boxes
+        self.btn_fill.setEnabled(m is None or m.kind != "FreeText")
         try:
             if m is None:
                 self.btn_stroke.set_color(self.color)

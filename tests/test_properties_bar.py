@@ -20,6 +20,12 @@ def add_rect(w, **kw):
     return w.doc.markups()[0]
 
 
+def add_text_box(w):
+    w.doc.add_text(0, (100, 100, 250, 150), "hi")
+    w.cv.reload()
+    return w.doc.markups()[0]
+
+
 def shown(*widgets):
     """Are all of these widgets showing? A toolbar applies its actions' visibility on the next event-loop turn."""
     QtWidgets.QApplication.processEvents()
@@ -242,3 +248,50 @@ def test_more_colours_starts_at_the_selected_markups_colour(win, monkeypatch, bu
     next(a for a in getattr(win, button).menu().actions() if a.text() == "More colours…").trigger()
     want = {"stroke": "#0000ff", "fill": "#00ff00"}[part]
     assert seen and seen[0].name() == want
+
+
+# ---------- a refused edit must not leave a stale selection ----------
+REFUSED = [("line colour", lambda w: w._set_stroke((0.0, 0.0, 1.0))), ("no fill", lambda w: w._set_fill(None))]
+
+
+@pytest.mark.parametrize("pick", [p for _, p in REFUSED], ids=[n for n, _ in REFUSED])
+def test_a_refused_colour_leaves_a_live_selection(win, pick):
+    m = add_text_box(win)                       # PyMuPDF takes no line or fill colour on a FreeText markup
+    win.cv.select(m)
+    pick(win)
+    assert win.statusBar().currentMessage()
+    assert win.cv.selected is not None and win.cv.selected.xref == m.xref
+    assert win.cv.selected.kind == "FreeText"           # reads the annotation: raises if the selection is stale
+    win.set_tool("Rectangle")                           # re-syncs the bar from the selection
+    assert shown(win.btn_stroke)
+
+
+def test_closing_another_tab_after_a_refused_colour_does_not_raise(win, tmp_path):
+    import fitz
+    other = tmp_path / "b.pdf"
+    d = fitz.open()
+    d.new_page()
+    d.save(other)
+    win.cv.select(add_text_box(win))
+    win._set_stroke((0.0, 0.0, 1.0))
+    win.open(str(other))
+    win.close_tab(1)                                    # a.pdf is current again and its bar syncs
+    assert win.cv.selected is not None and win.cv.selected.kind == "FreeText"
+
+
+def test_a_text_box_takes_no_line_or_fill_colour_so_those_menus_are_off(win):
+    win.cv.select(add_text_box(win))
+    assert not win.btn_stroke.isEnabled() and not win.btn_fill.isEnabled()
+    win.cv.select(None)
+    assert win.btn_stroke.isEnabled() and win.btn_fill.isEnabled()
+    add_rect(win)
+    win.cv.select(win.doc.markups()[1])
+    assert win.btn_stroke.isEnabled() and win.btn_fill.isEnabled()
+
+
+def test_undoing_the_creation_of_the_selected_markup_clears_the_selection_without_an_error(win):
+    add_rect(win)
+    select_first_markup(win)
+    win.undo()                                           # the markup is gone: the bar syncs with no selection
+    assert win.cv.selected is None and win.doc.markups() == []
+    assert shown(win.lbl_doc_name) and not shown(win.btn_stroke)
