@@ -15,6 +15,7 @@ STANDARD_COLORS: list[Rgb] = [(1.0, 0.0, 0.0), (1.0, 0.5, 0.0), (1.0, 0.85, 0.0)
                               (0.0, 0.3, 1.0), (0.5, 0.2, 0.8), (1.0, 0.2, 0.7), (0.0, 0.0, 0.0), (0.5, 0.5, 0.5),
                               (0.8, 0.8, 0.8), (1.0, 1.0, 1.0)]
 RECENT_COLORS = 8
+RECENT_KEY = "recent_colors"       # hex strings in the preferences
 PALETTE_COLUMNS = 6
 
 
@@ -44,6 +45,19 @@ def _has_fill(m) -> bool:
     return bool(m.annot.colors.get("fill"))
 
 
+class PercentBox(W.QSpinBox):
+    """A 0-100 % spin box in steps of 5. Callers read and write the 0-1 fraction the core stores."""
+
+    def __init__(self):
+        super().__init__(minimum=0, maximum=100, singleStep=5, value=100, suffix="%")
+
+    def fraction(self) -> float:
+        return self.value() / 100
+
+    def setFraction(self, f: float):
+        self.setValue(round(f * 100))
+
+
 class ColorButton(W.QToolButton):
     """A colour swatch with a chevron. Its menu offers standard and recent colours, `No fill` when `allow_none`, and `More colours…`."""
 
@@ -54,7 +68,7 @@ class ColorButton(W.QToolButton):
         super().__init__()
         self.setObjectName("colourButton")
         self.allow_none = allow_none
-        self._recents = recents              # callable: the recent colours, newest first
+        self._recents = recents              # callable: the recent colours as hex strings, newest first
         self.rgb: Rgb | None = None
         self.setFixedSize(44, 22)
         self.setPopupMode(W.QToolButton.InstantPopup)
@@ -70,8 +84,8 @@ class ColorButton(W.QToolButton):
         menu = self.menu()
         menu.clear()
         self._heading("Standard colours")
-        menu.addAction(self._palette(STANDARD_COLORS))
-        recents = list(self._recents())
+        menu.addAction(self._palette([_hex(c) for c in STANDARD_COLORS]))
+        recents = self._recents()[:RECENT_COLORS]
         if recents:
             self._heading("Recent colours")
             menu.addAction(self._palette(recents))
@@ -83,31 +97,31 @@ class ColorButton(W.QToolButton):
     def _heading(self, text: str):
         self.menu().addAction(text).setEnabled(False)       # not addSection(): a stylesheet-themed menu does not draw its text
 
-    def _palette(self, colors) -> W.QWidgetAction:
+    def _palette(self, hexes: list[str]) -> W.QWidgetAction:
         grid = W.QWidget()
         lay = W.QGridLayout(grid)
         lay.setContentsMargins(8, 2, 8, 2)
         lay.setSpacing(3)
-        for i, rgb in enumerate(colors):
+        for i, hx in enumerate(hexes):
             chip = W.QToolButton()
             chip.setObjectName("colourChip")
             chip.setFixedSize(18, 18)
-            chip.setToolTip(_hex(rgb))
-            chip.setStyleSheet(f"background-color: {_hex(rgb)};")
-            chip.clicked.connect(lambda _=False, c=rgb: self._pick(c))
+            chip.setToolTip(hx)
+            chip.setStyleSheet(f"background-color: {hx};")
+            chip.clicked.connect(lambda _=False, h=hx: self._pick(h))
             lay.addWidget(chip, i // PALETTE_COLUMNS, i % PALETTE_COLUMNS)
         act = W.QWidgetAction(self.menu())
         act.setDefaultWidget(grid)
         return act
 
-    def _pick(self, rgb: Rgb):
+    def _pick(self, hx: str):
         self.menu().close()
-        self.chosen.emit(rgb)
+        self.chosen.emit(_rgb(QtGui.QColor(hx)))
 
     def paintEvent(self, ev):
         super().paintEvent(ev)                # hover background and the chevron come from the stylesheet
         t = theme.current()
-        swatch = QtCore.QRect(0, 0, self.width() - 14, self.height() - 1)
+        swatch = QtCore.QRect(0, 0, self.width() - theme.COLOUR_CHEVRON_PX, self.height() - 1)
         p = QtGui.QPainter(self)
         p.setPen(QtGui.QColor(t.border))
         if self.rgb is None:
@@ -128,7 +142,6 @@ class PropertiesBarMixin:
     def _build_properties_bar(self):
         self.color = (1.0, 0.0, 0.0)       # for new markups
         self.fill_color = None
-        self.recent_colors: list[Rgb] = [_rgb(QtGui.QColor(h)) for h in self._saved_recent_hexes()]
         pt = self.addToolBar("Properties")
         self.props_bar = pt
         pt.setObjectName("PropertiesBar")
@@ -139,20 +152,20 @@ class PropertiesBarMixin:
         self.lbl_doc_pages = W.QLabel()
         self.lbl_doc_pages.setProperty("role", "muted")
         # properties mode
-        self.btn_stroke = ColorButton(lambda: self.recent_colors, allow_none=False)
+        self.btn_stroke = ColorButton(lambda: self.prefs.get_list(RECENT_KEY), allow_none=False)
         self.btn_stroke.setToolTip("Line colour (applies to the selected markup, or to new markups)")
         self.btn_stroke.chosen.connect(self._set_stroke)
         self.btn_stroke.more_requested.connect(self.pick_stroke)
-        self.btn_fill = ColorButton(lambda: self.recent_colors, allow_none=True)
+        self.btn_fill = ColorButton(lambda: self.prefs.get_list(RECENT_KEY), allow_none=True)
         self.btn_fill.setToolTip("Fill colour for rectangles, ellipses, and the selected markup")
         self.btn_fill.chosen.connect(self._set_fill)
         self.btn_fill.more_requested.connect(self.pick_fill)
         self.w_width = W.QDoubleSpinBox(minimum=0.25, maximum=40, singleStep=0.5, value=1.5, suffix=" pt")
-        self.w_opacity = W.QSpinBox(minimum=0, maximum=100, singleStep=5, value=100, suffix="%")
+        self.w_opacity = PercentBox()
         for w in (self.w_width, self.w_opacity):
             w.setKeyboardTracking(False)
         self.w_width.valueChanged.connect(lambda v: self._set_numeric("width", v))
-        self.w_opacity.valueChanged.connect(lambda v: self._set_numeric("opacity", v / 100))
+        self.w_opacity.valueChanged.connect(lambda _v: self._set_numeric("opacity", self.w_opacity.fraction()))
         self._bar_mode_actions = {
             BarMode.DOCUMENT: [pt.addWidget(self.lbl_doc_name), pt.addWidget(self.lbl_doc_pages)],
             BarMode.PROPERTIES: [pt.addWidget(W.QLabel("Line:")), pt.addWidget(self.btn_stroke),
@@ -182,10 +195,6 @@ class PropertiesBarMixin:
         self.act_keep.setCheckable(True)
         self.act_keep.setToolTip("Keep the tool selected after you place a markup.\nOff: the tool returns to Select, so you can adjust the markup.")
         self._sync_props_bar()
-
-    def _saved_recent_hexes(self) -> list[str]:
-        v = self.prefs.get("recent_colors", [])
-        return ([v] if isinstance(v, str) else list(v or []))[:RECENT_COLORS]
 
     def _bar_for_document(self, has_doc: bool):
         self.props_bar.setEnabled(has_doc)       # nothing to edit on the start page
@@ -225,20 +234,20 @@ class PropertiesBarMixin:
                 self.btn_stroke.set_color(self.color)
                 self.btn_fill.set_color(self.fill_color)
                 self.w_width.setValue(self.cv.width if self.cv else 1.5)
-                self.w_opacity.setValue(round((self.cv.opacity if self.cv else 1.0) * 100))
+                self.w_opacity.setFraction(self.cv.opacity if self.cv else 1.0)
             else:
                 colors = m.annot.colors
                 self.btn_stroke.set_color(tuple(colors["stroke"]) if colors.get("stroke") else None)
                 self.btn_fill.set_color(tuple(colors["fill"]) if _has_fill(m) else None)
                 self.w_width.setValue(m.annot.border.get("width", 1) or 1)
-                self.w_opacity.setValue(round((m.annot.opacity if m.annot.opacity >= 0 else 1) * 100))
+                self.w_opacity.setFraction(m.annot.opacity if m.annot.opacity >= 0 else 1)
         finally:
             for w in (self.w_width, self.w_opacity):
                 w.blockSignals(False)
 
     def _give_canvas_the_bar_settings(self, cv):
         """A new canvas draws with what the Properties toolbar shows."""
-        cv.color, cv.fill, cv.width, cv.opacity = self.color, self.fill_color, self.w_width.value(), self.w_opacity.value() / 100
+        cv.color, cv.fill, cv.width, cv.opacity = self.color, self.fill_color, self.w_width.value(), self.w_opacity.fraction()
         cv.stamp_text, cv.count_group, cv.depth = self.w_stamp.currentText(), self.w_group.text(), self.w_depth.value()
 
     def _each_canvas(self, attr, value):
@@ -246,10 +255,7 @@ class PropertiesBarMixin:
             setattr(cv, attr, value)
 
     def _remember_color(self, rgb: Rgb):
-        new = _hex(rgb)
-        hexes = ([new] + [h for h in map(_hex, self.recent_colors) if h != new])[:RECENT_COLORS]
-        self.recent_colors = [_rgb(QtGui.QColor(h)) for h in hexes]
-        self.prefs.set("recent_colors", hexes)
+        self.prefs.push_recent(RECENT_KEY, _hex(rgb), RECENT_COLORS)
 
     def pick_stroke(self):
         """`More colours…`: the dialog opens on the colour the swatch shows, the selected markup's or the default."""

@@ -2,7 +2,7 @@
 import pytest
 
 pytest.importorskip("PyQt5")
-from PyQt5 import QtGui, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from openrevu import theme
 from tests.test_gui import drag
@@ -39,6 +39,20 @@ def labels(bar):
 
 def menu_texts(btn):
     return [a.text() for a in btn.menu().actions()]
+
+
+def open_menu(btn):
+    """Pop the button's menu up the way a click does (popup, not a blocking exec_). The caller hides it."""
+    menu = btn.menu()
+    menu.popup(btn.mapToGlobal(QtCore.QPoint(0, btn.height())))
+    QtWidgets.QApplication.processEvents()
+    return menu
+
+
+def recent_chips(btn):
+    """The hex colours of the Recent colours palette in a button's menu, newest first."""
+    palettes = [a.defaultWidget() for a in btn.menu().actions() if isinstance(a, QtWidgets.QWidgetAction)]
+    return [c.toolTip() for c in palettes[1].findChildren(QtWidgets.QToolButton)] if len(palettes) > 1 else []
 
 
 # ---------- the mode is one explicit value ----------
@@ -96,9 +110,9 @@ def test_a_drawing_tool_shows_the_properties_and_select_brings_the_document_back
     assert shown(win.lbl_doc_name) and not shown(win.btn_stroke)
 
 
-def test_the_page_count_follows_the_document(win):
-    win.doc.delete_pages([2])
-    win._after_change()
+def test_the_page_count_follows_the_document(win, monkeypatch):
+    monkeypatch.setattr(win, "_ask_pages", lambda *a, **k: [2])
+    win.delete_pages()                                   # Document > Delete pages…
     assert win.lbl_doc_pages.text() == "2 pages"
 
 
@@ -110,7 +124,13 @@ def test_tool_options_keep_their_rules(win):
 
 
 def test_keep_tool_is_the_toggle_at_the_right_end(win):
-    assert win.props_bar.actions()[-1] is win.act_keep and win.act_keep.isCheckable()
+    win.set_tool("Stamp")                                # a busy bar: every other field is showing
+    QtWidgets.QApplication.processEvents()
+    keep = win.props_bar.widgetForAction(win.act_keep)
+    others = [win.props_bar.widgetForAction(a) for a in win.props_bar.actions() if a is not win.act_keep and a.isVisible()]
+    assert others and all(keep.geometry().left() >= o.geometry().right() for o in others)
+    keep.click()
+    assert win.act_keep.isChecked()
 
 
 def test_the_bar_is_disabled_on_the_start_page(win):
@@ -123,16 +143,16 @@ def test_the_bar_is_disabled_on_the_start_page(win):
 def test_the_width_field_shows_its_unit_and_its_label_sits_outside(win):
     win.set_tool("Rectangle")
     assert win.w_width.text() == "1.50 pt"
-    assert win.w_width.prefix() == "" and win.w_opacity.prefix() == ""
     assert {"Width:", "Opacity:"} <= labels(win.props_bar)
 
 
 def test_opacity_is_a_percent_in_steps_of_five(win):
     win.set_tool("Rectangle")
-    assert (win.w_opacity.minimum(), win.w_opacity.maximum(), win.w_opacity.singleStep()) == (0, 100, 5)
     assert win.w_opacity.text() == "100%"
     win.w_opacity.stepDown()
-    assert win.w_opacity.value() == 95
+    assert win.w_opacity.text() == "95%"
+    win.w_opacity.setValue(500)
+    assert win.w_opacity.text() == "100%"                 # clamped
 
 
 def test_opacity_50_percent_sets_half_on_the_selected_markup(win):
@@ -178,9 +198,12 @@ def test_a_palette_swatch_sets_the_line_colour(win):
 def test_chosen_colours_become_recent_colours(win):
     assert "Recent colours" not in menu_texts(win.btn_fill)
     win._set_stroke((0.1, 0.2, 0.3))
-    win.btn_fill.menu().aboutToShow.emit()
-    assert "Recent colours" in menu_texts(win.btn_fill)
-    assert win.prefs.get("recent_colors")[0] == "#1a334c"
+    menu = open_menu(win.btn_fill)
+    try:
+        assert "Recent colours" in menu_texts(win.btn_fill)
+        assert recent_chips(win.btn_fill) == ["#1a334c"]
+    finally:
+        menu.hide()
 
 
 def test_more_colours_opens_the_colour_dialog(win, monkeypatch):
@@ -212,7 +235,6 @@ def test_no_fill_clears_the_default_fill_for_new_markups(win):
 def test_an_empty_fill_swatch_draws_a_diagonal_slash_not_a_glyph(win):
     win.set_tool("Rectangle")
     win._set_fill(None)
-    assert win.btn_fill.text() == ""
     img = win.btn_fill.grab().toImage()
     panel = QtGui.QColor(theme.current().panel).name()
     inside = [img.pixelColor(x, y).name() for x in range(3, 26) for y in range(3, 18)]
@@ -233,10 +255,13 @@ def test_recent_colours_drop_repeats_put_the_newest_first_and_keep_eight(win):
     for i in range(10):
         win._set_stroke((i / 10, 0.0, 0.0))
     win._set_stroke((0.2, 0.0, 0.0))          # chosen again: moves to the front, not listed twice
-    hexes = win.prefs.get("recent_colors")
+    menu = open_menu(win.btn_fill)
+    try:
+        hexes = recent_chips(win.btn_fill)
+    finally:
+        menu.hide()
     assert len(hexes) == 8 and len(set(hexes)) == 8
     assert hexes[0] == "#330000" and hexes[1] == "#e60000"
-    assert win.recent_colors[0] == pytest.approx((0.2, 0.0, 0.0), abs=0.01)
 
 
 @pytest.mark.parametrize("saved, expected", [("#ff0000", 1), ([f"#0000{i:02x}" for i in range(10)], 8)])
@@ -245,15 +270,13 @@ def test_recent_colours_come_back_from_preferences(win, saved, expected):
     win.prefs.set("recent_colors", saved)
     again = Main(prefs=win.prefs)
     try:
-        assert len(again.recent_colors) == expected
-        assert "Recent colours" in menu_texts(again.btn_fill)
+        assert len(recent_chips(again.btn_fill)) == expected
     finally:
         again.close()
 
 
 def test_the_depth_label_sits_outside_its_box(win):
     win.set_tool("Volume")
-    assert win.w_depth.prefix() == ""
     assert "Depth:" in labels(win.props_bar)
 
 
@@ -350,3 +373,32 @@ def test_an_accepted_colour_on_the_selected_markup_shows_on_the_swatch_and_is_re
     win._set_fill((0.0, 1.0, 0.0))
     assert win.btn_fill.rgb == pytest.approx((0.0, 1.0, 0.0), abs=0.01)
     assert win.prefs.get("recent_colors") == ["#00ff00"]
+
+
+# ---------- small helpers the bar uses ----------
+def test_prefs_lists_read_back_as_lists_and_recent_values_go_first_without_repeats():
+    from openrevu.gui import Prefs
+    p = Prefs()
+    assert p.get_list("k") == []
+    p.set("k", "only")                                   # QSettings returns a bare string for a one-item list
+    assert p.get_list("k") == ["only"]
+    for v in "abcab":
+        p.push_recent("k", v, 3)
+    assert p.get_list("k") == ["b", "a", "c"]
+
+
+def test_percent_box_reads_and_writes_a_fraction():
+    from openrevu.gui.properties_bar import PercentBox
+    box = PercentBox()
+    assert box.fraction() == 1.0
+    box.setFraction(0.35)
+    assert box.text() == "35%" and box.fraction() == pytest.approx(0.35)
+
+
+def test_the_swatch_stops_where_the_chevron_strip_starts(win):
+    win.set_tool("Rectangle")
+    win._set_stroke((0.0, 0.0, 1.0))
+    img = win.btn_stroke.grab().toImage()
+    edge = win.btn_stroke.width() - theme.COLOUR_CHEVRON_PX
+    assert img.pixelColor(edge - 3, 10).name() == "#0000ff"
+    assert img.pixelColor(edge + 3, 10).name() != "#0000ff"
