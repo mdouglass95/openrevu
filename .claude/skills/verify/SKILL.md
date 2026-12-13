@@ -52,12 +52,12 @@ def journey(s):
 
 The `Session` methods (full docstrings in `orv.py`):
 
-- **Input**: `menu("File > Save")`, `tool("Length")`, `panel("Sheets")`, `button("Revision", within=dlg)`, `cell(table, row, col, ctrl=, double=)`, `click(page, x, y, double=, right=)`, `drag(page, a, b)`, `dclick(widget, pos)`, `key("Ctrl+Z", widget)`, `type(widget, text, enter=)`.
+- **Input**: `menu("File > Save")`, `tool("Length")`, `panel("Sheets")` (clicks the panel's access bar button), `button("Revision", within=dlg)`, `cell(table, row, col, ctrl=, double=)`, `click(page, x, y, double=, right=)`, `drag(page, a, b)`, `dclick(widget, pos)`, `key("Ctrl+Z", widget)`, `type(widget, text, enter=)`.
 - **Dialogs**: `answer(("getDouble", 20), ("getItem", "ft"), ...)` queues answers for the static `QInputDialog` / `QFileDialog` / `QMessageBox` calls, in order, before the action that opens them. `CANCEL` cancels. `modal(trigger, handle)` handles a dialog that runs its own `exec_()` (Measurement summary, form dialogs like Add revision, the recovery offer): `handle(dlg)` runs while it is open, then the dialog is closed.
 - **Observe**: `status()` (status bar text), `table(widget)` (rows as the user sees them: `s.w.mk_table`, `s.w.sheets_table`, `s.w.meas_table`), `shot(name, widget=)`, `cli(*args)` (runs `openrevu-cli` in a separate process), `keep(path)` (copies an output file into the evidence).
 - **Record**: `check(cond, what)` writes `PASS`/`FAIL` and stops the journey on the first failure. `step(text)` writes a note.
 
-Stable handles: menu and item texts from `_build_menus` in `openrevu/gui/menus.py`, tool names from `TOOL_GROUPS` and `SHORTCUTS` in `openrevu/gui/tools.py`, panel names from the `_add_panel` calls in `openrevu/gui/panels/`, and dialog titles and labels from each `QInputDialog`/`QFileDialog` call. Address the page in PDF points. The harness maps them to the screen and scrolls the point into view first, the way a user would.
+Stable handles: menu and item texts from `_build_menus` in `openrevu/gui/menus.py`, tool names from `TOOL_GROUPS` and `SHORTCUTS` in `openrevu/gui/tools.py`, panel names from the `add` calls on the panel areas in `openrevu/gui/panels/` (the names on the access bar buttons), and dialog titles and labels from each `QInputDialog`/`QFileDialog` call. Address the page in PDF points. The harness maps them to the screen and scrolls the point into view first, the way a user would.
 
 ## 3. Evidence
 
