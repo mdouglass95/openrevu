@@ -369,8 +369,8 @@ def test_status_bar_zoom_box_layers_and_measurements_panel(win, tmp_path):
     rows = [[w.meas_table.item(r, c).text() for c in range(4)] for r in range(w.meas_table.rowCount())]
     assert rows == [["Door", "2", "2", "ea"]]
     assert "Page 3" in w.scale_lbl.text() and "Viewports on this page: 0" in w.scale_lbl.text()
-    w.show_panel("Measurements"); assert w.panel_name(w.right_tabs, w.right_tabs.currentIndex()) == "Measurements"
-    w.show_panel("Search"); assert w.panel_name(w.left_tabs, w.left_tabs.currentIndex()) == "Search"
+    w.show_panel("Measurements"); assert w.right_panels.current == "Measurements"
+    w.show_panel("Search"); assert w.left_panels.current == "Search"
 
 
 def test_layers_panel_toggles_layers(app, tmp_path):
