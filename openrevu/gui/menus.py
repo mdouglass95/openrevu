@@ -6,6 +6,10 @@ from PyQt5 import QtGui, QtWidgets as W
 from .. import __version__, theme
 from ..icons import tool_icon
 
+# Alt+number per panel. Numbers people already use stay put: Sheets, added later, took the free 8.
+PANEL_KEYS = {"Thumbnails": 1, "Bookmarks": 2, "Search": 3, "Layers": 4, "Properties": 5, "Tool Chest": 6,
+              "Measurements": 7, "Sheets": 8, "Markups List": 9}
+
 
 class MenusMixin:
     """Mixed into Main: the menu bar."""
@@ -62,9 +66,8 @@ class MenusMixin:
         self._act(v, "Next page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1), "PgDown")
         self._act(v, "Previous page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() - 1), "PgUp")
         v.addSeparator()
-        names = [name for area in self.panel_areas for name in area.panels]
-        for i, name in enumerate(names, 1):                # Alt+1 to Alt+9, in the order of the access bars
-            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{i}")
+        for name in (name for area in self.panel_areas for name in area.panels):
+            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{PANEL_KEYS[name]}")
         v.addSeparator()
         for area in self.panel_areas:
             v.addAction(area.dock.toggleViewAction())
