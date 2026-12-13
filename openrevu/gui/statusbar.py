@@ -25,6 +25,9 @@ class StatusBarMixin:
         sb.messageChanged.connect(self.status_message.setText)
         self.lbl_coords, self.lbl_scale = W.QLabel(), W.QLabel()
         self.lbl_coords.setToolTip("Pointer position on the page, in inches from its top left corner")
+        self.lbl_coords.ensurePolished()
+        # Wide enough for three digits either side of the point, so the scale beside it stays put as the numbers change.
+        self.lbl_coords.setMinimumWidth(self.lbl_coords.fontMetrics().horizontalAdvance("(000.00, 000.00)"))
         for lbl in (self.lbl_coords, self.lbl_scale):
             sb.addPermanentWidget(lbl)
         self.restricted_notice = W.QPushButton("This PDF restricts editing")

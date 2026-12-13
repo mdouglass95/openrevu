@@ -49,7 +49,7 @@ class NavigationBar(W.QWidget):
         self.page_box.setFixedWidth(170)
         self.page_box.setToolTip("Page label and position. Type a page label or number and press Enter.")
         self.page_box.returnPressed.connect(self._go_to_typed_page)
-        self.page_box.editingFinished.connect(self._show_page)       # leaving the box undoes an edit that was not entered
+        self.page_box.editingFinished.connect(self._reset_page_box)       # leaving the box undoes an edit that was not entered
         row.addWidget(self.page_box)
         self.next_btn = self._button(row, "page-down", "Next page (PgDown)", lambda c: c.goto_page(c.current_page() + 1))
         self.last_btn = self._button(row, "page-last", "Last page (Ctrl+End)", lambda c: c.goto_page(c.doc.page_count - 1))
@@ -101,14 +101,19 @@ class NavigationBar(W.QWidget):
             return
         self.back_btn.setEnabled(cv.can_back)
         self.forward_btn.setEnabled(cv.can_forward)
-        self._show_page()
+        if not self._typing():
+            self._reset_page_box()
         self._show_zoom()
         d, p = cv.doc, cv.current_page()
         rect = d.doc[p].rect
         self.size_lbl.setText(f"{rect.width / 72:.2f} x {rect.height / 72:.2f} in")
         self.scale_lbl.setText(d.scale_label(p))
 
-    def _show_page(self):
+    def _typing(self) -> bool:
+        """The user has the page box and has changed its text, which a refresh must not overwrite."""
+        return self.page_box.hasFocus() and self.page_box.isModified()
+
+    def _reset_page_box(self):
         cv = self.canvas
         if cv is None:
             return
@@ -128,7 +133,7 @@ class NavigationBar(W.QWidget):
         page = page_from_text(self.page_box.text(), [cv.doc.page_label(i) for i in range(n)])
         if page is not None:
             cv.goto_page(page)
-        self._show_page()
+        self._reset_page_box()
 
     def zoom_from_box(self):
         if self.canvas is None:
