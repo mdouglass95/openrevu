@@ -306,3 +306,113 @@ def test_following_a_page_link_is_a_jump(app, tmp_path):
     cv.doc.add_link_goto(0, fitz.Rect(100, 100, 200, 150), 2)
     cv._follow_link(0, (150, 120))
     assert cv.current_page() == 2 and cv.can_back
+
+
+# ---------- the current page and the history follow the document's pages ----------
+def test_the_current_page_stays_inside_the_document_when_pages_go_away(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 3)
+    cv.set_zoom(0.15)                                   # every page fits: scrolling never corrects the current page
+    cv.goto_page(2)
+    cv.doc.delete_pages([2])
+    cv.reload()
+    assert cv.current_page() == 1
+
+
+def test_undoing_an_insert_keeps_the_current_page_inside_the_document(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 3)
+    cv.set_zoom(0.15)
+    cv.doc.insert_blank(3)
+    cv.reload()
+    cv.goto_page(3)
+    assert cv.doc.undo()
+    cv.reload()
+    assert cv.current_page() == 2
+
+
+def two_jumps(cv):
+    cv.goto_page(1)
+    cv.goto_page(2)
+    assert cv.can_back
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d.insert_blank(0),
+    lambda d: d.delete_pages([0]),
+    lambda d: d.rotate_pages([1], 90),
+    lambda d: d.move_page(0, 2),                      # same-size pages swap places: no size changes, the order does
+], ids=["insert", "delete", "rotate", "move"])
+def test_a_structural_change_clears_the_view_history(app, tmp_path, change):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 4)
+    cv.set_zoom(1.0)
+    two_jumps(cv)
+    seen = []
+    cv.history_changed.connect(lambda: seen.append(1))
+    change(cv.doc)
+    cv.reload()
+    assert not cv.can_back and not cv.can_forward and seen
+
+
+def test_undoing_a_structural_change_clears_the_view_history(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 4)
+    cv.set_zoom(1.0)
+    cv.doc.insert_blank(0)
+    cv.reload()
+    two_jumps(cv)
+    assert cv.doc.undo()
+    cv.reload()
+    assert not cv.can_back
+
+
+def test_edits_that_keep_the_pages_keep_the_view_history(app, tmp_path):
+    cv = make_canvas(tmp_path, pages=[(612, 792)] * 4)
+    cv.set_zoom(1.0)
+    two_jumps(cv)
+    cv.doc.add_rect(0, fitz.Rect(50, 50, 150, 100))
+    cv.reload()
+    cv.doc.undo()
+    cv.reload()
+    cv.set_zoom(1.5)
+    cv.doc.save(str(tmp_path / "saved.pdf"))
+    cv.reload()
+    assert cv.can_back
+
+
+# ---------- page_at ----------
+def page_at_by_scanning(cv, scene_pt):
+    for i, r in enumerate(cv._rects):
+        if r.adjusted(0, -14 / 2, 0, 14 / 2).contains(scene_pt):
+            return i
+    return None
+
+
+def test_page_at_finds_the_page_or_none_for_every_point_of_a_mixed_size_document(app, tmp_path):
+    sizes = [(612, 792), (1224, 792), (612, 792), (400, 300), (2592, 1728), (612, 792)]
+    cv = make_canvas(tmp_path, pages=sizes)
+    cv.set_zoom(0.5)
+    bounds = cv.scene().sceneRect()
+    ys = [bounds.top() - 20, bounds.bottom() + 20]
+    for r in cv._rects:                               # every edge of every page, and the middle of every gap
+        ys += [r.top() - 7, r.top() - 7.5, r.top() - 6.9, r.top(), r.top() + 1, r.bottom() - 1, r.bottom(),
+               r.bottom() + 6.9, r.bottom() + 7, r.bottom() + 7.1]
+    xs = [bounds.left() - 5, bounds.right() + 5] + [x for r in cv._rects for x in (r.left() - 1, r.left(), r.center().x(), r.right(), r.right() + 1)]
+    for y in ys:
+        for x in xs:
+            pt = QtCore.QPointF(x, y)
+            assert cv.page_at(pt) == page_at_by_scanning(cv, pt), (x, y)
+    assert [cv.page_at(r.center()) for r in cv._rects] == list(range(len(sizes)))
+
+
+# ---------- the preview of a multi-click tool ----------
+@pytest.mark.parametrize("tool", ["Length", "Polyline", "Area"])
+def test_the_dashed_preview_of_a_multi_click_tool_follows_the_pointer_between_clicks(app, tmp_path, tool):
+    cv = make_canvas(tmp_path, pages=[(612, 792)])
+    cv.set_zoom(1.0)
+    cv.set_tool(tool)
+    assert cv.viewport().hasMouseTracking() and not cv._overlay      # moves with no button down reach the canvas
+    QtTest.QTest.mouseClick(cv.viewport(), QtCore.Qt.LeftButton, pos=cv.mapFromScene(cv._to_scene(0, (100, 100))))
+    for target in [(200, 150), (260, 300)]:                       # no button down: the pointer is just moving
+        hover(cv, 0, target)
+        (item,) = cv._overlay
+        end = item.path().elementAt(item.path().elementCount() - 1)
+        want = cv._to_scene(0, target)
+        assert (end.x, end.y) == pytest.approx((want.x(), want.y()), abs=1.0)

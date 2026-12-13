@@ -1,6 +1,7 @@
 """Continuous-scroll PDF canvas with markup tools, selection, move and resize."""
 from __future__ import annotations
 
+import bisect
 import itertools
 import math
 
@@ -64,6 +65,7 @@ class Canvas(W.QGraphicsView):
         self.selected: Markup | None = None
         self.tool_chest_item = None  # callable(pno, pt) when placing a tool chest item
         self._rects: list[QtCore.QRectF] = []
+        self._page_ends: list[float] = []     # each page's bottom plus half a gap, for page_at
         self._pix: dict[int, W.QGraphicsPixmapItem] = {}      # whole page, or a low-resolution backdrop
         self._detail: dict[int, W.QGraphicsPixmapItem] = {}   # full-resolution visible part of a backdrop page
         self._overlay: list = []
@@ -76,6 +78,7 @@ class Canvas(W.QGraphicsView):
         self._last = None
         self._cur_page = 0
         self.history = ViewHistory()
+        self._structure = None     # what the pages were at the last layout (see relayout)
         self._hold_render = False  # while True, render_visible does nothing (a zoom is in progress)
         self._wheel_zoom = None    # (zoom, viewport position) of a wheel zoom waiting to settle
         self._settle_timer = QtCore.QTimer(self, singleShot=True, interval=ZOOM_SETTLE_MS)
@@ -111,12 +114,23 @@ class Canvas(W.QGraphicsView):
         self._overlay.clear()
         self._hit_items.clear()
         self._rects = []
+        structure = []
         y, maxw = GAP, 0
         for p in self.doc.doc:
-            w, h = p.rect.width * self.zoom, p.rect.height * self.zoom
+            rect = p.rect
+            w, h = rect.width * self.zoom, rect.height * self.zoom
             self._rects.append(QtCore.QRectF(0, y, w, h))
+            structure.append((p.xref, p.rotation, rect.width, rect.height))
             y += h + GAP
             maxw = max(maxw, w)
+        self._page_ends = [r.bottom() + GAP / 2 for r in self._rects]
+        # Pages were added, removed, moved or turned: page numbers in the view history now name other pages, and the
+        # current page may be past the end (scrolling would have corrected it, but a document that fits does not scroll).
+        if self._structure is not None and structure != self._structure:
+            self.history = ViewHistory()
+            self.history_changed.emit()
+        self._structure = structure
+        self._cur_page = max(0, min(self._cur_page, len(self._rects) - 1))
         for i, r in enumerate(self._rects):
             r.moveLeft((maxw - r.width()) / 2)
             self.scene().addRect(r, QtGui.QPen(QtCore.Qt.NoPen), QtGui.QBrush(QtCore.Qt.white)).setZValue(0)
@@ -326,9 +340,15 @@ class Canvas(W.QGraphicsView):
 
     # ---------- coordinates ----------
     def page_at(self, scene_pt):
-        for i, r in enumerate(self._rects):
-            if r.adjusted(0, -GAP / 2, 0, GAP / 2).contains(scene_pt):
-                return i
+        """The page whose rectangle, widened by half a gap above and below, holds scene_pt, or None. Pages run top to
+        bottom, so the first page that ends below the point is the candidate. Exactly on the line between two pages
+        both reach the point, and the next page may be the wider one, so that one is tried too."""
+        i = bisect.bisect_left(self._page_ends, scene_pt.y())
+        for j in (i, i + 1):
+            if j < len(self._rects):
+                r = self._rects[j]
+                if r.top() - GAP / 2 <= scene_pt.y() and r.left() <= scene_pt.x() <= r.right():
+                    return j
         return None
 
     def _to_pdf(self, pno, scene_pt):
