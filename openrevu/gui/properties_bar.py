@@ -43,6 +43,10 @@ def _rgb(c: QtGui.QColor) -> Rgb:
     return (c.redF(), c.greenF(), c.blueF())
 
 
+def _has_fill(m) -> bool:
+    return bool(m.annot.colors.get("fill"))
+
+
 class ColorButton(W.QToolButton):
     """A colour swatch with a chevron. Its menu offers standard and recent colours, `No fill` when `allow_none`, and `More colours…`."""
 
@@ -223,7 +227,7 @@ class PropertiesBarMixin:
             else:
                 colors = m.annot.colors
                 self.btn_stroke.set_color(tuple(colors["stroke"]) if colors.get("stroke") else None)
-                self.btn_fill.set_color(tuple(colors["fill"]) if colors.get("fill") else None)
+                self.btn_fill.set_color(tuple(colors["fill"]) if _has_fill(m) else None)
                 self.w_width.setValue(m.annot.border.get("width", 1) or 1)
                 self.w_opacity.setValue(round((m.annot.opacity if m.annot.opacity >= 0 else 1) * 100))
         finally:
@@ -264,25 +268,31 @@ class PropertiesBarMixin:
             self._set_fill(_rgb(c))
 
     def _set_stroke(self, rgb: Rgb):
-        """Selected markup if there is one, otherwise the default for new markups."""
-        self._remember_color(rgb)
-        if self._selected() is not None:
-            self._prop(lambda m: m.set_colors(stroke=rgb))
+        """Selected markup if there is one, otherwise the default for new markups. The bar repaints the swatch from the model."""
+        m = self._selected()
+        if m is not None:
+            if not self._prop(lambda m: m.set_colors(stroke=rgb)):
+                return                       # refused: nothing changed, so nothing to remember
         else:
             self.color = rgb
             self._each_canvas("color", rgb)
-        self.btn_stroke.set_color(rgb)
+            self._sync_props_bar()
+        self._remember_color(rgb)
 
     def _set_fill(self, rgb: Rgb | None):
         """Selected markup if there is one, otherwise the default for new markups. None is `No fill`."""
-        if rgb is not None:
-            self._remember_color(rgb)
-        if self._selected() is not None:
-            self._prop(lambda m: m.set_colors(fill=() if rgb is None else rgb))
+        m = self._selected()
+        if m is not None:
+            if rgb is None and not _has_fill(m):
+                return                       # already no fill: not an edit
+            if not self._prop(lambda m: m.set_colors(fill=() if rgb is None else rgb)):
+                return
         else:
             self.fill_color = rgb
             self._each_canvas("fill", rgb)
-        self.btn_fill.set_color(rgb)
+            self._sync_props_bar()
+        if rgb is not None:
+            self._remember_color(rgb)
 
     def _set_numeric(self, attr, value):
         m = self._selected()
