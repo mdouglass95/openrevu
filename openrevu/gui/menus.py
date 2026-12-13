@@ -62,14 +62,12 @@ class MenusMixin:
         self._act(v, "Next page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1), "PgDown")
         self._act(v, "Previous page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() - 1), "PgUp")
         v.addSeparator()
-        for i, name in enumerate(("Thumbnails", "Bookmarks", "Search", "Layers"), 1):
+        names = [name for area in self.panel_areas for name in area.panels]
+        for i, name in enumerate(names, 1):                # Alt+1 to Alt+9, in the order of the access bars
             self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{i}")
-        for i, name in enumerate(("Properties", "Tool Chest", "Measurements"), 5):
-            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{i}")
-        self._act(v, "Markups List", lambda: self.show_panel("Markups List"), "Alt+9")
         v.addSeparator()
-        for d in (self.left_dock, self.right_dock, self.d_markups):
-            v.addAction(d.toggleViewAction())
+        for area in self.panel_areas:
+            v.addAction(area.dock.toggleViewAction())
         v.addSeparator()
         self.theme_actions: dict[str, W.QAction] = {}
         group = W.QActionGroup(self)
