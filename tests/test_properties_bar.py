@@ -133,10 +133,13 @@ def test_keep_tool_is_the_toggle_at_the_right_end(win):
     assert win.act_keep.isChecked()
 
 
-def test_the_bar_is_disabled_on_the_start_page(win):
-    assert win.props_bar.isEnabled()
+def test_the_bar_is_hidden_on_the_start_page_and_back_with_a_document(win, app):
+    assert shown(win.props_bar)
+    path = win.doc.path
     win.close_tab(0)
-    assert not win.props_bar.isEnabled()
+    assert not shown(win.props_bar)              # nothing to show or edit: no empty row above the start page
+    win.open(path)
+    assert shown(win.props_bar)
 
 
 # ---------- width and opacity ----------
@@ -413,3 +416,12 @@ def test_files_that_are_gone_do_not_push_real_ones_off_the_recent_list(tmp_path,
     p.set("recent", [str(tmp_path / f"gone{i}.pdf") for i in range(10)] + [str(kept)])
     p.add_recent(str(new))
     assert p.recent() == [str(new), str(kept)]
+
+
+def test_a_grey_line_colour_shows_as_grey_on_the_swatch(win):
+    """A PDF grey is one number. The swatch shows it as the grey it draws, like the Properties panel does."""
+    m = add_rect(win)
+    m.set_colors(stroke=(0.5,))
+    win.cv.reload()
+    select_first_markup(win)
+    assert win.btn_stroke.rgb == pytest.approx((0.5, 0.5, 0.5))
