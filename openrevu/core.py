@@ -22,7 +22,7 @@ from .pages import PageOps
 from .sheets import SheetOps
 
 TAG = "OpenRevu"
-UNITS = {"mm": 1 / 25.4, "cm": 1 / 2.54, "m": 1 / 0.0254, "in": 1.0, "ft": 12.0, "yd": 36.0}      # inches per unit
+UNITS = {"mm": 1 / 25.4, "cm": 1 / 2.54, "m": 1 / 0.0254, "in": 1.0, "ft": 12.0, "yd": 36.0}  # inches per unit
 STATUSES = ["", "Accepted", "Rejected", "Cancelled", "Completed", "Reviewed"]
 MEASURE_KEY, STATUS_KEY, PARENT_KEY = "OR_Measure", "OR_Status", "OR_Parent"
 VERTEX_TYPES = {"Line", "PolyLine", "Polygon", "Ink"}
@@ -189,14 +189,16 @@ def _ratio_number(x: float) -> str:
 
 
 def format_scale(scale: Scale | None) -> str:
-    """How a page's scale reads on a drawing: 1 in = 4'-0" for 1/4 in = 1 ft, 1:100 for a metric scale and 2:1 for a
-    metric enlargement. None is a page with no scale. An imperial scale is rounded to 1/16 in, as measurements are,
-    so a scale dragged out by hand reads 3'-11 15/16" and not 4'-0"; measuring uses the exact scale."""
+    """How a page's scale reads on a drawing: 1 in = 4'-0" for 1/4 in = 1 ft, 1:100 for a metric scale, 2:1 for a
+    metric enlargement. None is a page with no scale. Imperial scales round to 1/16 in like measurements do, so a
+    scale dragged out by hand can read 3'-11 15/16"; measuring still uses the exact scale."""
     if scale is None:
         return "not set"
     real_per_paper = scale.unit_per_pt * 72 * UNITS[scale.unit]     # real inches per inch of paper
     if scale.unit in _METRIC_UNITS:
-        return f"1:{_ratio_number(real_per_paper)}" if real_per_paper >= 1 else f"{_ratio_number(1 / real_per_paper)}:1"
+        if real_per_paper < 1:
+            return f"{_ratio_number(1 / real_per_paper)}:1"
+        return f"1:{_ratio_number(real_per_paper)}"
     return f"1 in = {_architectural(real_per_paper)}"
 
 

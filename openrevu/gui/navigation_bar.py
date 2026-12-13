@@ -49,7 +49,7 @@ class NavigationBar(W.QWidget):
         self.page_box.setFixedWidth(170)
         self.page_box.setToolTip("Page label and position. Type a page label or number and press Enter.")
         self.page_box.returnPressed.connect(self._go_to_typed_page)
-        self.page_box.editingFinished.connect(self._reset_page_box)       # leaving the box undoes an edit that was not entered
+        self.page_box.editingFinished.connect(self._reset_page_box)     # leaving the box undoes an edit that was not entered
         row.addWidget(self.page_box)
         self.next_btn = self._button(row, "page-down", "Next page (PgDown)", lambda c: c.goto_page(c.current_page() + 1))
         self.last_btn = self._button(row, "page-last", "Last page (Ctrl+End)", lambda c: c.goto_page(c.doc.page_count - 1))
