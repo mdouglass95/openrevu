@@ -193,7 +193,7 @@ highlighted, and the header to show its name. Click the highlighted icon again: 
 Open the **▾** menu in a header and pick another panel: it switches, and the bar highlight follows. Click the header's
 close button: the panel closes, and its icon in the bar lights no more. Drag a header to move the panel to another side of the window:
 its icons leave the old bar and appear in the bar on the new side (the bottom bar is the left end of the status bar). Float a panel:
-its icons stay where they were. The View menu lists all nine panels with Alt+1 to Alt+9, from Thumbnails to Markups List.
+its icons stay where they were. The View menu lists all nine panels with Alt+1 to Alt+9: Alt+1 to Alt+4 the left panels, Alt+5 to Alt+7 Properties, Tool Chest and Measurements, Alt+8 Sheets, Alt+9 Markups List.
 Show a status message (for example, save a file): the Markups List icon stays beside it. Open the Sheets panel, then minimise and
 restore the window: the sheet list does not flicker or reload.
 Select a markup: the **Properties** panel shows **General** and **Appearance** sections. Click a section name to fold it.
