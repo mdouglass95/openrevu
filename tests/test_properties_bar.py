@@ -200,3 +200,45 @@ def test_swatch_shows_its_markup_colour_and_follows_the_theme_border(win, app, d
     theme.apply(app, "light")
     app.processEvents()
     assert win.btn_stroke.grab().toImage().pixelColor(0, 10).name() == theme.LIGHT.border
+
+
+def test_recent_colours_drop_repeats_put_the_newest_first_and_keep_eight(win):
+    for i in range(10):
+        win._set_stroke((i / 10, 0.0, 0.0))
+    win._set_stroke((0.2, 0.0, 0.0))          # chosen again: moves to the front, not listed twice
+    hexes = win.prefs.get("recent_colors")
+    assert len(hexes) == 8 and len(set(hexes)) == 8
+    assert hexes[0] == "#330000" and hexes[1] == "#e60000"
+    assert win.recent_colors[0] == pytest.approx((0.2, 0.0, 0.0), abs=0.01)
+
+
+@pytest.mark.parametrize("saved, expected", [("#ff0000", 1), ([f"#0000{i:02x}" for i in range(10)], 8)])
+def test_recent_colours_come_back_from_preferences(win, saved, expected):
+    from openrevu.gui import Main
+    win.prefs.set("recent_colors", saved)
+    again = Main(prefs=win.prefs)
+    try:
+        assert len(again.recent_colors) == expected
+        assert "Recent colours" in menu_texts(again.btn_fill)
+    finally:
+        again.close()
+
+
+def test_the_depth_label_sits_outside_its_box(win):
+    win.set_tool("Volume")
+    assert win.w_depth.prefix() == ""
+    assert "Depth:" in labels(win.props_bar)
+
+
+@pytest.mark.parametrize("button, part", [("btn_stroke", "stroke"), ("btn_fill", "fill")])
+def test_more_colours_starts_at_the_selected_markups_colour(win, monkeypatch, button, part):
+    m = add_rect(win)
+    m.set_colors(fill=(0.0, 1.0, 0.0))
+    win.cv.reload()
+    select_first_markup(win)
+    seen = []
+    monkeypatch.setattr(QtWidgets.QColorDialog, "getColor",
+                        staticmethod(lambda initial=None, *a, **k: seen.append(initial) or QtGui.QColor()))
+    next(a for a in getattr(win, button).menu().actions() if a.text() == "More colours…").trigger()
+    want = {"stroke": "#0000ff", "fill": "#00ff00"}[part]
+    assert seen and seen[0].name() == want

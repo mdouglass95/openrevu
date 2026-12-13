@@ -31,8 +31,12 @@ def bar_mode(has_doc: bool, selected, tool: str | None) -> BarMode:
     return BarMode.DOCUMENT
 
 
+def _qcolor(rgb: Rgb) -> QtGui.QColor:
+    return QtGui.QColor(*[round(v * 255) for v in rgb])
+
+
 def _hex(rgb: Rgb) -> str:
-    return QtGui.QColor(*[round(v * 255) for v in rgb]).name()
+    return _qcolor(rgb).name()
 
 
 def _rgb(c: QtGui.QColor) -> Rgb:
@@ -45,7 +49,7 @@ class ColorButton(W.QToolButton):
     chosen = QtCore.pyqtSignal(object)       # an Rgb, or None for `No fill`
     more_requested = QtCore.pyqtSignal()
 
-    def __init__(self, allow_none: bool, recents):
+    def __init__(self, recents, *, allow_none: bool):
         super().__init__()
         self.setObjectName("colourButton")
         self.allow_none = allow_none
@@ -112,7 +116,7 @@ class ColorButton(W.QToolButton):
             p.setPen(QtGui.QPen(QtGui.QColor(t.muted), 1.5))
             p.drawLine(swatch.left() + 3, swatch.bottom() - 3, swatch.right() - 3, swatch.top() + 3)
         else:
-            p.setBrush(QtGui.QColor(*[round(v * 255) for v in self.rgb]))
+            p.setBrush(_qcolor(self.rgb))
             p.drawRect(swatch)
         p.end()
 
@@ -134,11 +138,11 @@ class PropertiesBarMixin:
         self.lbl_doc_pages = W.QLabel()
         self.lbl_doc_pages.setProperty("role", "muted")
         # properties mode
-        self.btn_stroke = ColorButton(False, lambda: self.recent_colors)
+        self.btn_stroke = ColorButton(lambda: self.recent_colors, allow_none=False)
         self.btn_stroke.setToolTip("Line colour (applies to the selected markup, or to new markups)")
         self.btn_stroke.chosen.connect(self._set_stroke)
         self.btn_stroke.more_requested.connect(self.pick_stroke)
-        self.btn_fill = ColorButton(True, lambda: self.recent_colors)
+        self.btn_fill = ColorButton(lambda: self.recent_colors, allow_none=True)
         self.btn_fill.setToolTip("Fill colour for rectangles, ellipses, and the selected markup")
         self.btn_fill.chosen.connect(self._set_fill)
         self.btn_fill.more_requested.connect(self.pick_fill)
@@ -162,10 +166,11 @@ class PropertiesBarMixin:
         self.opt_group_lbl = W.QLabel("Count group:")
         self.w_group = W.QLineEdit("Count")
         self.w_group.setMaximumWidth(120)
-        self.w_depth = W.QDoubleSpinBox(minimum=0.001, maximum=1e6, value=1.0, decimals=3, prefix="Depth ")
+        self.opt_depth_lbl = W.QLabel("Depth:")
+        self.w_depth = W.QDoubleSpinBox(minimum=0.001, maximum=1e6, value=1.0, decimals=3)
         self.opt_widgets = {"Stamp": [pt.addWidget(self.opt_stamp_lbl), pt.addWidget(self.w_stamp)],
                             "Count": [pt.addWidget(self.opt_group_lbl), pt.addWidget(self.w_group)],
-                            "Volume": [pt.addWidget(self.w_depth)]}
+                            "Volume": [pt.addWidget(self.opt_depth_lbl), pt.addWidget(self.w_depth)]}
         self.w_stamp.currentTextChanged.connect(lambda t: self._each_canvas("stamp_text", t))
         self.w_group.textChanged.connect(lambda t: self._each_canvas("count_group", t))
         self.w_depth.valueChanged.connect(lambda v: self._each_canvas("depth", v))
@@ -215,8 +220,7 @@ class PropertiesBarMixin:
                 self.w_opacity.setValue(round((self.cv.opacity if self.cv else 1.0) * 100))
             else:
                 colors = m.annot.colors
-                if colors.get("stroke"):
-                    self.btn_stroke.set_color(tuple(colors["stroke"]))
+                self.btn_stroke.set_color(tuple(colors["stroke"]) if colors.get("stroke") else None)
                 self.btn_fill.set_color(tuple(colors["fill"]) if colors.get("fill") else None)
                 self.w_width.setValue(m.annot.border.get("width", 1) or 1)
                 self.w_opacity.setValue(round((m.annot.opacity if m.annot.opacity >= 0 else 1) * 100))
@@ -241,17 +245,19 @@ class PropertiesBarMixin:
             setattr(cv, attr, value)
 
     def _remember_color(self, rgb: Rgb):
-        hexes = [_hex(rgb)] + [h for h in map(_hex, self.recent_colors) if h != _hex(rgb)]
-        self.recent_colors = [_rgb(QtGui.QColor(h)) for h in hexes[:RECENT_COLORS]]
-        self.prefs.set("recent_colors", hexes[:RECENT_COLORS])
+        new = _hex(rgb)
+        hexes = ([new] + [h for h in map(_hex, self.recent_colors) if h != new])[:RECENT_COLORS]
+        self.recent_colors = [_rgb(QtGui.QColor(h)) for h in hexes]
+        self.prefs.set("recent_colors", hexes)
 
     def pick_stroke(self):
-        c = W.QColorDialog.getColor(QtGui.QColor(*[int(v * 255) for v in self.color]), self)
+        """`More colours…`: the dialog opens on the colour the swatch shows, the selected markup's or the default."""
+        c = W.QColorDialog.getColor(_qcolor(self.btn_stroke.rgb or self.color), self)
         if c.isValid():
             self._set_stroke(_rgb(c))
 
     def pick_fill(self):
-        c = W.QColorDialog.getColor(parent=self)
+        c = W.QColorDialog.getColor(_qcolor(self.btn_fill.rgb or (1.0, 1.0, 1.0)), self)
         if c.isValid():
             self._set_fill(_rgb(c))
 
