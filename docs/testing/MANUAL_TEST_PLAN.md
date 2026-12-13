@@ -72,7 +72,7 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Menu bar | top | File, Edit, View, Document, Measure, Sign, Help |
 | Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
 | Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
-| Properties toolbar | second row | Contextual. With nothing selected and Select or Pan active, it shows the file name and the page count. With a markup selected or a drawing tool active, it shows **Line:** and **Fill:** swatch buttons (each with a chevron menu), **Width:** in pt, and **Opacity:** in percent. Extra boxes appear for Stamp, Count, and Volume. The pin ("Keep tool") stays at the right end. |
+| Properties toolbar | second row | Contextual. With nothing selected, it shows the file name and the page count, unless the active tool draws with these fields (Rectangle, Ellipse, Line, Arrow, Polyline, Cloud, Pen, Highlight, Text, Callout, Stamp). With a markup selected, or one of those tools active, it shows **Line:** and **Fill:** swatch buttons (each with a chevron menu), **Width:** in pt, and **Opacity:** in percent. Extra boxes appear for Stamp, Count, and Volume. The pin ("Keep tool") stays at the right end. |
 | Left panel | left | five icon tabs (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets** |
 | Right panel | right | three icon tabs: **Properties, Tool Chest, Measurements** |
 | Markups List | bottom | a table of all markups |
@@ -160,7 +160,9 @@ Open the **Fill:** menu: it has the same list plus **No fill**; choose yellow. A
 Set Width to 5 (the box reads `5.00 pt`) and Opacity to 50% (it moves in steps of 5).
 Draw a rectangle: expect these values. Now select an existing rectangle: the bar shows that rectangle's values.
 Change its colour: only that rectangle changes, and the next new rectangle still uses the earlier defaults.
-Pick **No fill** from the fill menu with a filled rectangle selected: the fill goes. Click empty space: the bar shows the file name again.
+Pick **No fill** from the fill menu with a filled rectangle selected: the fill goes. With a rectangle that has no fill, or a Pen stroke, selected, **No fill** does nothing (the file is not marked as changed).
+Select a Text or Callout box: the **Line:** and **Fill:** buttons are greyed out (a text box takes no line or fill colour here), and Width and Opacity still work.
+Click empty space: the bar shows the file name again. Choose Calibrate, Length, Link or Image: the bar shows the file name, not the colour fields.
 
 **T14 Text tools.** Use **Text** (drag a box, type text), **Callout** (a box with a leader line), and **Note** (click, type).
 Expect your text on the page. Double-click a text box with Select: expect an edit box.
