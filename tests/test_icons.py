@@ -89,16 +89,6 @@ def test_an_icon_follows_a_theme_switch_without_being_rebuilt(themed):
     assert dark == theme.DARK.text and ink_of(icon) == theme.LIGHT.text
 
 
-def test_an_icon_can_be_turned_and_still_follows_the_theme(themed):
-    """West-side tabs ask for a quarter turn so the glyph reads upright."""
-    themed("dark")
-    plain, turned = icons.tool_icon("Stamp"), icons.tool_icon("Stamp", rotate=90)
-    expected = plain.pixmap(22, 22).transformed(QtGui.QTransform().rotate(90), QtCore.Qt.SmoothTransformation).toImage()
-    assert turned.pixmap(22, 22).toImage() == expected and expected != plain.pixmap(22, 22).toImage()
-    themed("light")
-    assert ink_of(turned, 22) == theme.LIGHT.text
-
-
 def contrast(a, b):
     def lum(hex_):
         c = QtGui.QColor(hex_)

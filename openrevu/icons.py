@@ -38,7 +38,7 @@ FILES = {
     "bookmark": "bookmark", "thumbnails": "grid",
     "layers": "layer_diagonal", "properties": "options", "toolchest": "toolbox", "measure": "ruler",
     "images": "image_multiple", "add": "add", "close": "dismiss", "keep": "pin", "reply": "arrow_reply",
-    "auto": "wand", "line-colour": "color_line", "fill-colour": "color_fill", "sheets": "document_multiple",
+    "auto": "wand", "sheets": "document_multiple",
 }
 MEASURE_TOOLS = {"Calibrate", "Length", "Perimeter", "Area", "Fill", "RectArea", "EllipseArea", "Volume",
                  "Diameter", "Angle", "Count", "Viewport"}
@@ -87,10 +87,9 @@ def _ink(name: str, mode, state=QtGui.QIcon.Off) -> str:
 class _ThemedIcon(QtGui.QIconEngine):
     """Draws one icon in the colour the active theme gives it, at whatever size the widget asks for."""
 
-    def __init__(self, name: str, rotate: int = 0):
+    def __init__(self, name: str):
         super().__init__()
         self.name = name
-        self.rotate = rotate
 
     def _pixmap(self, size: QtCore.QSize, mode, state, scale: float = 1.0) -> QtGui.QPixmap:
         colour = _ink(self.name, mode, state)
@@ -103,8 +102,6 @@ class _ThemedIcon(QtGui.QIconEngine):
                        f'fill="{colour}"/></svg>')
             _cache[key] = _render(svg, px)
         pm = QtGui.QPixmap(_cache[key])
-        if self.rotate:
-            pm = pm.transformed(QtGui.QTransform().rotate(self.rotate), QtCore.Qt.SmoothTransformation)
         pm.setDevicePixelRatio(scale)
         return pm
 
@@ -116,13 +113,12 @@ class _ThemedIcon(QtGui.QIconEngine):
         painter.drawPixmap(rect.topLeft(), self._pixmap(rect.size(), mode, state, painter.device().devicePixelRatioF()))
 
     def clone(self):
-        return _ThemedIcon(self.name, self.rotate)
+        return _ThemedIcon(self.name)
 
 
-def tool_icon(name: str, rotate: int = 0) -> QtGui.QIcon:
-    """Icon for a tool or action name, in the active theme's colours. `rotate` turns it clockwise by that many degrees:
-    Qt turns the contents of a west-side tab 90 degrees counter-clockwise, so those icons ask for 90."""
-    return QtGui.QIcon(_ThemedIcon(name, rotate))
+def tool_icon(name: str) -> QtGui.QIcon:
+    """Icon for a tool or action name, in the active theme's colours."""
+    return QtGui.QIcon(_ThemedIcon(name))
 
 
 def has_icon(name: str) -> bool:
