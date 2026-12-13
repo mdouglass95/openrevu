@@ -1129,3 +1129,47 @@ def test_view_menu_has_first_last_back_and_forward(win):
     act["First page"].trigger()
     assert w.cv.current_page() == 0
     assert act["Back"].shortcut().toString() == "Alt+Left" and act["Last page"].shortcut().toString() == "Ctrl+End"
+
+
+def test_deleting_the_current_page_of_a_document_that_fits_in_view_does_not_raise(win):
+    w = win
+    w.cv.set_zoom(0.15)                              # all three pages fit: no scroll event corrects the current page
+    w.cv.goto_page(2)
+    w._structural(w.doc.delete_pages, [2])           # raised IndexError from the navigation bar and opened the error dialog
+    assert w.cv.current_page() == 1 and w.nav_bar.page_box.text() == "2 (2 of 2)"
+
+
+def test_undoing_an_insert_while_on_the_inserted_end_of_a_short_document_does_not_raise(win):
+    w = win
+    w.cv.set_zoom(0.15)
+    w._structural(w.doc.insert_blank, 3)
+    w.cv.goto_page(3)
+    w.undo()
+    p = w.cv.current_page()
+    assert p < w.doc.page_count and w.nav_bar.page_box.text() == f"{p + 1} ({p + 1} of 3)"
+
+
+def test_back_after_inserting_a_page_does_not_land_on_the_wrong_sheet(win):
+    w = win
+    w.cv.goto_page(1)
+    w.cv.goto_page(2)
+    assert w.nav_bar.back_btn.isEnabled()
+    w._structural(w.doc.insert_blank, 0)             # every sheet moved down one: the saved page numbers are stale
+    assert not w.nav_bar.back_btn.isEnabled() and not w.nav_bar.forward_btn.isEnabled()
+
+
+def test_the_pointer_position_has_a_fixed_width_so_the_scale_beside_it_does_not_move(win):
+    from tests.test_canvas import move_mouse
+    w = win
+    app = QtWidgets.QApplication.instance()
+    w.cv.set_zoom(1.0)
+    scale_x = []
+    for pt in [(1, 1), (300, 500), (600, 780)]:
+        move_mouse(w.cv, vp_pos(w, 0, *pt)); app.processEvents()
+        scale_x.append((w.lbl_coords.width(), w.lbl_scale.geometry().left()))
+    cleared = QtCore.QEvent(QtCore.QEvent.Leave)
+    QtWidgets.QApplication.sendEvent(w.cv.viewport(), cleared); app.processEvents()
+    scale_x.append((w.lbl_coords.width(), w.lbl_scale.geometry().left()))
+    assert len(set(scale_x)) == 1
+    widest = w.lbl_coords.fontMetrics().horizontalAdvance("(000.00, 000.00)")      
+    assert w.lbl_coords.width() >= widest

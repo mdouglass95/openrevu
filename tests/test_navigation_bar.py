@@ -6,7 +6,7 @@ import fitz
 import pytest
 
 pytest.importorskip("PyQt5")
-from PyQt5 import QtWidgets
+from PyQt5 import QtCore, QtTest, QtWidgets
 
 from openrevu.canvas import PX_PER_PT, Canvas
 from openrevu.core import Document, Scale
@@ -147,3 +147,49 @@ def test_with_no_document_the_bar_is_empty_and_disabled(bar):
     bar.show_canvas(None)
     assert bar.page_box.text() == "" and bar.size_lbl.text() == "" and bar.scale_lbl.text() == ""
     assert not bar.isEnabled()
+
+
+def focus_page_box(app, b):
+    b.show()
+    b.activateWindow()
+    assert QtTest.QTest.qWaitForWindowActive(b)
+    b.page_box.setFocus()
+    app.processEvents()
+    assert b.page_box.hasFocus()
+
+
+def start_typing(app, b, text):
+    """Focus the page box and type text into it, as a user does."""
+    focus_page_box(app, b)
+    b.page_box.selectAll()
+    QtTest.QTest.keyClicks(b.page_box, text)
+    app.processEvents()
+    assert b.page_box.hasFocus() and b.page_box.text() == text
+
+
+def test_a_refresh_does_not_overwrite_what_the_user_is_typing_in_the_page_box(app, bar):
+    start_typing(app, bar, "A-10")
+    bar.canvas.goto_page(2)                              # the canvas reports a page change while the box is being edited
+    refresh(bar)
+    assert bar.page_box.text() == "A-10"
+
+
+def test_entering_a_page_in_the_box_shows_its_label_and_position_again(app, bar):
+    start_typing(app, bar, "a-103")
+    QtTest.QTest.keyClick(bar.page_box, QtCore.Qt.Key_Return)
+    refresh(bar)
+    assert bar.canvas.current_page() == 2 and bar.page_box.text() == "A-103 (3 of 4)"
+
+
+def test_leaving_the_box_after_an_edit_that_was_not_entered_restores_it(app, bar):
+    start_typing(app, bar, "A-10")
+    bar.zoom_box.setFocus()
+    app.processEvents()
+    assert bar.page_box.text() == "A-101 (1 of 4)"
+
+
+def test_the_box_follows_the_page_while_it_has_focus_but_is_not_being_edited(app, bar):
+    focus_page_box(app, bar)
+    bar.canvas.goto_page(3)
+    refresh(bar)
+    assert bar.page_box.text() == "A-104 (4 of 4)"

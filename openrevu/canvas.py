@@ -126,11 +126,12 @@ class Canvas(W.QGraphicsView):
         self._page_ends = [r.bottom() + GAP / 2 for r in self._rects]
         # Pages were added, removed, moved or turned: page numbers in the view history now name other pages, and the
         # current page may be past the end (scrolling would have corrected it, but a document that fits does not scroll).
-        if self._structure is not None and structure != self._structure:
+        self._cur_page = max(0, min(self._cur_page, len(self._rects) - 1))
+        changed = self._structure is not None and structure != self._structure
+        self._structure = structure
+        if changed:
             self.history = ViewHistory()
             self.history_changed.emit()
-        self._structure = structure
-        self._cur_page = max(0, min(self._cur_page, len(self._rects) - 1))
         for i, r in enumerate(self._rects):
             r.moveLeft((maxw - r.width()) / 2)
             self.scene().addRect(r, QtGui.QPen(QtCore.Qt.NoPen), QtGui.QBrush(QtCore.Qt.white)).setZValue(0)
