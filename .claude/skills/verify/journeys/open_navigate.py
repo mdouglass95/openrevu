@@ -8,7 +8,7 @@
 def journey(s):
     samples = s.samples()
     s.launch()
-    s.check(s.w.stack.currentIndex() == 0 and not s.w.left_dock.isVisible(), "start page shows, side panels hidden")
+    s.check(s.w.stack.currentIndex() == 0 and not s.w.left_panels.dock.isVisible(), "start page shows, side panels hidden")
     s.shot("start-page")
 
     s.answer(("getOpenFileNames", [samples / "plan_v1.pdf", samples / "protected.pdf"]),

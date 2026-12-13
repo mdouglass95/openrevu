@@ -10,7 +10,7 @@ This folder is the maintained list of what a user can do in OpenRevu and how to 
 
 ## Driving conventions
 
-- Reach every feature through a menu (`s.menu`), a tool (`s.tool`), a panel tab (`s.panel`), a button (`s.button`), a key (`s.key`), or the mouse on the page (`s.click`, `s.drag`, in PDF points). Use the exact menu and button texts written here, including the `…`.
+- Reach every feature through a menu (`s.menu`), a tool (`s.tool`), a panel's access bar button (`s.panel`), a button (`s.button`), a key (`s.key`), or the mouse on the page (`s.click`, `s.drag`, in PDF points). Use the exact menu and button texts written here, including the `…`.
 - Queue dialog answers with `s.answer(...)` before the action that opens the dialog. For a dialog with its own `exec_()`, use `s.modal(trigger, handle)`.
 - Prove a saved or exported file from a second view: `s.cli(...)` or the exported file itself, then `s.keep()` it.
 
