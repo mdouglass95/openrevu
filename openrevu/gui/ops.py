@@ -47,8 +47,6 @@ class DocumentOps:
         if self._need_doc() and self._run(fn, *a, structural=True, **kw):
             self.refresh_thumbs()
             self.refresh_toc()
-            self.page_spin.setMaximum(max(1, self.doc.page_count))
-            self.page_lbl.setText(f" / {self.doc.page_count} ")
 
     def insert_blank(self):
         if self._need_doc():

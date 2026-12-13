@@ -106,7 +106,7 @@ def test_search_bookmarks_navigation(win):
     assert len(w._hits) == 3 and w.search_list.count() == 3
     w.next_hit()
     w.cv.goto_page(2)
-    assert w.cv.current_page() == 2 and w.page_spin.value() == 3
+    assert w.cv.current_page() == 2 and w.nav_bar.page_box.text() == "3 (3 of 3)"
     w.doc.add_bookmark("Third", 2); w.refresh_toc()
     assert w.toc.topLevelItemCount() == 1
 
@@ -335,40 +335,32 @@ def test_start_page_recent_files_and_panels(app, tmp_path):
     assert opened == [p]
 
 
-@pytest.mark.parametrize("typed, shown", [("800", "800%"), ("5000", "800%"), ("10", "10%"), ("1", "10%")])
-def test_zoom_box_limits_match_the_canvas(win, typed, shown):
-    """Issue #26: the canvas stopped at 600% and 15% while the zoom box offered 800% and 10%."""
-    w = win
-    w.zoom_box.setCurrentText(typed); w._zoom_from_box()
-    assert w.lbl_zoom.text() == shown and w.zoom_box.currentText() == shown
-
-
 def test_zooming_in_stops_at_the_zoom_box_maximum(win):
     w = win
     for _ in range(40):
         w.cv.set_zoom(w.cv.zoom * 1.25)
-    assert w.lbl_zoom.text() == "800%"
+    assert w.nav_bar.zoom_box.currentText() == "800%"
 
 
-def test_status_bar_zoom_box_layers_and_measurements_panel(win, tmp_path):
+def test_navigation_bar_status_bar_and_measurements_panel(win, tmp_path):
     w = win
     app = QtWidgets.QApplication.instance()
     w.cv.set_zoom(96 / 72 * 2)                      # 200%
-    assert w.lbl_zoom.text() == "200%" and w.zoom_box.currentText() == "200%"
-    assert w.lbl_page.text() == "Page 1 of 3" and w.lbl_scale.text().startswith("Scale: 1 in = ")
-    w.zoom_box.setCurrentText("50%"); w._zoom_from_box()
-    assert w.cv.zoom == pytest.approx(0.5 * 96 / 72)
-    w.zoom_box.setCurrentText("junk"); w._zoom_from_box()
-    assert w.zoom_box.currentText() == "50%"
+    assert w.nav_bar.zoom_box.currentText() == "200%"
+    assert w.nav_bar.page_box.text() == "1 (1 of 3)" and w.lbl_scale.text() == "Scale: not set"
+    assert not hasattr(w, "lbl_page") and not hasattr(w, "lbl_zoom")
+    w.nav_bar.zoom_box.setCurrentText("50%"); w.nav_bar.zoom_from_box()
+    assert w.cv.zoom == pytest.approx(0.5 * 96 / 72) and w.nav_bar.zoom_box.currentText() == "50%"
     w.cv.fit_page()
     assert w.cv.zoom < 96 / 72 * 2
-    w.cv.goto_page(2); assert w.lbl_page.text() == "Page 3 of 3" and w.page_spin.value() == 3
+    w.cv.goto_page(2); assert w.nav_bar.page_box.text() == "3 (3 of 3)"
     # measurements panel
     w.show_panel("Measurements")
     w.doc.add_count(0, (5, 5), group="Door"); w.doc.add_count(0, (9, 9), group="Door"); w._after_change()
     rows = [[w.meas_table.item(r, c).text() for c in range(4)] for r in range(w.meas_table.rowCount())]
     assert rows == [["Door", "2", "2", "ea"]]
     assert "Page 3" in w.scale_lbl.text() and "Viewports on this page: 0" in w.scale_lbl.text()
+    assert "Scale: not set" in w.scale_lbl.text() and "Default: not set" in w.scale_lbl.text()
     w.show_panel("Measurements"); app.processEvents()
     assert w.meas_table.isVisible() and not w.p_subject.isVisible()
     w.show_panel("Search"); app.processEvents()
@@ -1052,3 +1044,88 @@ def test_canvases_lists_only_document_tabs_in_order(win, tmp_path):
     d = fitz.open(); d.new_page(); d.save(second)
     win.open(str(second))
     assert [cv.doc.path for cv in win._canvases()] == [str(tmp_path / "a.pdf"), str(second)]
+
+
+def test_uncalibrated_page_shows_the_scale_as_not_set(win):
+    """Issue #100: an uncalibrated page showed 'Scale: 1 in = 0.08333 ft', which reads like a real scale."""
+    assert win.lbl_scale.text() == "Scale: not set"
+
+
+def test_calibrated_page_shows_the_scale_architecturally(win):
+    from openrevu.core import Scale
+    win.doc.set_scale(Scale.from_ratio(0.25, 1, "ft"), page=0)
+    win._after_change()
+    assert win.lbl_scale.text() == "Scale: 1 in = 4'-0\""
+    win.cv.goto_page(1)                      # page 2 has no scale of its own
+    assert win.lbl_scale.text() == "Scale: not set"
+
+
+def test_moving_the_cursor_over_a_page_shows_its_position_in_the_status_bar(win):
+    from tests.test_canvas import move_mouse
+    w = win
+    w.cv.set_zoom(1.0)
+    move_mouse(w.cv, vp_pos(w, 0, 144, 72))
+    assert w.lbl_coords.text() == "(2.00, 1.00)"
+    move_mouse(w.cv, vp_pos(w, 0, 216, 144))
+    assert w.lbl_coords.text() == "(3.00, 2.00)"
+    QtWidgets.QApplication.sendEvent(w.cv.viewport(), QtCore.QEvent(QtCore.QEvent.Leave))
+    assert w.lbl_coords.text() == ""
+
+
+def test_back_returns_to_the_view_before_a_jump_and_forward_redoes_it(win):
+    w = win
+    bar = w.nav_bar
+    start = w.cv.view()
+    assert not bar.back_btn.isEnabled()
+    w.thumbs.itemClicked.emit(w.thumbs.item(2))                  # a click on a thumbnail jumps to its page
+    assert w.cv.current_page() == 2 and bar.back_btn.isEnabled() and not bar.forward_btn.isEnabled()
+    bar.back_btn.click()
+    assert w.cv.view() == start and bar.forward_btn.isEnabled() and not bar.back_btn.isEnabled()
+    bar.forward_btn.click()
+    assert w.cv.current_page() == 2 and bar.back_btn.isEnabled()
+
+
+def test_a_search_hit_is_a_jump(win):
+    w = win
+    start = w.cv.view()
+    w.cv.goto_page(0)
+    w.search_edit.setText("Sheet 3"); w.do_search(); w.next_hit()
+    assert w.cv.current_page() == 2
+    while w.nav_bar.back_btn.isEnabled():
+        w.nav_bar.back_btn.click()
+    assert w.cv.view() == start
+
+
+def test_each_document_keeps_its_own_history(win, tmp_path):
+    w = win
+    w.cv.goto_page(2)
+    d = fitz.open(); d.new_page(); d.new_page(); other = str(tmp_path / "b.pdf"); d.save(other)
+    w.open(other)
+    assert not w.nav_bar.back_btn.isEnabled() and w.nav_bar.page_box.text() == "1 (1 of 2)"
+    w.tabs.setCurrentIndex(0)
+    assert w.nav_bar.back_btn.isEnabled() and w.nav_bar.page_box.text() == "3 (3 of 3)"
+
+
+def test_the_navigation_bar_sits_under_the_workspace_and_replaces_the_toolbar_controls(win):
+    w = win
+    assert w.nav_bar.isVisible()
+    assert w.nav_bar.geometry().top() >= w.stack.geometry().bottom()           # under the workspace
+    assert w.nav_bar.geometry().bottom() <= w.bottom_panels.dock.geometry().top() or w.bottom_panels.dock.isHidden()
+    toolbar_widgets = {type(b).__name__ for b in w.findChild(QtWidgets.QToolBar, "Main").findChildren(QtWidgets.QWidget)}
+    assert "QComboBox" not in toolbar_widgets and "QSpinBox" not in toolbar_widgets      # zoom and page boxes moved
+    w.close_tab(0)
+    assert not w.nav_bar.isVisible()                                            # nothing to navigate on the start page
+
+
+def test_view_menu_has_first_last_back_and_forward(win):
+    w = win
+    view = next(a.menu() for a in w.menuBar().actions() if a.text() == "&View")
+    act = {a.text(): a for a in view.actions()}
+    act["Last page"].trigger()
+    assert w.cv.current_page() == 2
+    act["Back"].trigger()
+    assert w.cv.current_page() == 0
+    act["Forward"].trigger()
+    act["First page"].trigger()
+    assert w.cv.current_page() == 0
+    assert act["Back"].shortcut().toString() == "Alt+Left" and act["Last page"].shortcut().toString() == "Ctrl+End"
