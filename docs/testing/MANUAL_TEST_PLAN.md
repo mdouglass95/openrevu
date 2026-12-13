@@ -70,14 +70,15 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Part | Where | What it has |
 |---|---|---|
 | Menu bar | top | File, Edit, View, Document, Measure, Sign, Help |
-| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups, zoom, page buttons. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
+| Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
 | Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
 | Properties toolbar | second row | Contextual. With nothing selected, it shows the file name and the page count, unless the active tool draws with these fields (Rectangle, Ellipse, Line, Arrow, Polyline, Cloud, Pen, Highlight, Text, Callout, Stamp). With a markup selected, or one of those tools active, it shows **Line:** and **Fill:** swatch buttons (each with a chevron menu), **Width:** in pt, and **Opacity:** in percent. Extra boxes appear for Stamp, Count, and Volume. The pin ("Keep tool") stays at the right end. |
 | Left panel | left | a narrow access bar of five 16 px icons (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets**. The open panel's icon is highlighted. Next to the bar, the panel header shows the open panel's name in bold, a **▾** menu that switches panels, and a close button. |
 | Right panel | right | the same, with three icons: **Properties, Tool Chest, Measurements** |
 | Access bars | left, right, status bar row | A panel's icons are in the bar of the side its dock is on. Move a dock to another side and its icons follow. A floating dock keeps its icons where they were. The bars have no hide switch: right-click a tool bar and the list has no access bar entry. |
 | Markups List | bottom | the same, with one icon. Its icon sits at the left end of the status bar row, so it takes no row of its own. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
-| Status bar | bottom | the Markups List icon, then a message, then the page scale, the page number, and the zoom |
+| Navigation bar | under the drawing, above the Markups List | first page, previous page, the **page box** (`A-101 (1 of 3)`: the page label, or the number when the file has no labels, and the position), next page, last page, **Back** and **Forward**, zoom out, the zoom box, zoom in, fit width, fit page. At the right end: the page size (`17.00 x 11.00 in`) and the page's scale. It is hidden on the start page. |
+| Status bar | bottom | the Markups List icon, then a message, then the pointer position on the page, then the scale. The restricted-PDF notice sits at the right when it applies. |
 | Start page | centre, when no file is open | Open, New from images, recent files |
 | Theme | View > Theme | **Dark** (the default) or **Light**. The change applies at once, and the choice is remembered at the next start. |
 
@@ -85,7 +86,7 @@ Tool keys (when the page has focus): **V** select, **H** pan, **R** rectangle, *
 **Y** polyline, **C** cloud, **P** pen, **T** text, **O** callout, **N** note, **I** highlight, **S** stamp,
 **M** length, **K** count, **F** room fill.
 Other keys: Ctrl+O open, Ctrl+S save, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C / Ctrl+V / Ctrl+D copy / paste / duplicate,
-Delete, Ctrl+F search, F3 next result, Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+9 zoom in / out / fit width / fit page.
+Delete, Ctrl+F search, F3 next result, Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+9 zoom in / out / fit width / fit page, Ctrl+Home / Ctrl+End first / last page, Alt+Left / Alt+Right back / forward.
 
 **A tool is used once.** After you place a markup, the program goes back to Select. The pin (Keep tool) keeps the tool.
 **Count** always stays on.
@@ -101,8 +102,8 @@ Expect: a start page with *OpenRevu*, **Open PDF…**, **New from images…**, a
 The side panels and their access bars are hidden. The Properties toolbar is greyed out.
 
 **T02 Open a file.** Click **Open PDF…** and open `plan_v1.pdf`.
-Expect: the file opens in a tab, fitted to the window width. The panels and their access bars appear. The status bar shows
-`Scale: …`, `Page 1 of 3`, and a zoom. Close the file (tab × or Ctrl+W), then check the start page lists `plan_v1.pdf` under
+Expect: the file opens in a tab, fitted to the window width. The panels and their access bars appear. The navigation bar
+shows `1 (1 of 3)` (or the page label) and the zoom, and the status bar shows `Scale: not set` until the page is calibrated. Close the file (tab × or Ctrl+W), then check the start page lists `plan_v1.pdf` under
 *Recent files*. Double-click it: it opens again.
 
 **T03 Two files.** Open `plan_v1.pdf` and `plan_v2.pdf`. Expect two tabs. Open `plan_v1.pdf` again: the program switches to
@@ -117,7 +118,7 @@ clearly. Type `test123`. Expect it to open.
 ### B. Looking at a drawing
 
 **T06 Zoom.** Use the zoom box (type `150`, press Enter), the **+** and **−** buttons, Ctrl+mouse wheel, **Fit width**, and
-**Fit page**. Expect the zoom box and the status bar to agree. The page must stay sharp, not blurry.
+**Fit page**. Expect the zoom box in the navigation bar to follow what you do. The page must stay sharp, not blurry.
 Type nonsense in the zoom box: expect the old value to come back.
 Type `800`: expect `800%`; the **+** button and Ctrl+wheel also stop at 800%. Type `5`: expect `10%`, the minimum.
 Ctrl+mouse wheel zooms around the mouse pointer: the word or line under the pointer stays under it. While you turn the wheel
@@ -129,8 +130,21 @@ stops growing. Expect: the label stays under the pointer, the text is sharp, and
 Scroll the view in all four directions with the scroll bars and the mouse wheel: the grid must stay sharp everywhere, and
 scrolling may pause briefly but must not stutter all the time. Watch the program's memory in your system monitor: it must stay well under 1 GB.
 
-**T07 Pages.** Scroll through the pages. Use the page arrows, the page box (type `3`, Enter), PgUp, PgDown.
-Expect the page number in the toolbar and the status bar to follow what you see.
+**T07 Pages.** Scroll through the pages. Use the page arrows, the first and last page buttons, PgUp, PgDown, Ctrl+Home and Ctrl+End.
+Expect the page box in the navigation bar to follow what you see. Type `3` in the page box and press Enter: the view goes to page 3.
+Type a page label such as `a-102` (any capitals): the view goes to that page. Type nonsense, or a number past the last page: nothing moves and the old text comes back.
+Click in the page box and type half a label, then scroll the page with the mouse wheel: the box keeps what you typed until you press Enter or click elsewhere.
+On a short file, zoom out until every page fits, go to the last page, then delete it (Document menu): the page box moves to the new last page and no error appears.
+
+**T07a Back and forward.** Click a thumbnail, a bookmark or a search hit, follow a link, or use the page arrows, then click **Back** (or Alt+Left).
+Expect the view you left, at the same zoom and scroll position. Click **Forward** (Alt+Right) to return. Scrolling and zooming alone do not add steps.
+A jump after going back drops the steps that were ahead. Each open file has its own history. Back and Forward are dimmed when there is nowhere to go.
+Insert, delete, rotate or move a page, or undo one of those, after a few jumps: Back and Forward are dimmed, because the saved views name pages that moved.
+Drawing a markup, undoing it, saving, and zooming leave the history alone.
+
+**T07b Pointer position.** Move the pointer over a page. Expect `(x, y)` in the status bar, left of the scale, in inches from the page's top left corner
+(on a 17 x 11 in sheet the bottom right corner reads about `(17.00, 11.00)`). Move it off the page, into the gap between pages, or out of the window: the position clears.
+The scale beside it stays where it is as the numbers change length.
 
 **T08 Thumbnails.** Open the **Thumbnails** panel. Expect a small picture of each page. Click one: the view goes to it.
 Right-click a thumbnail: expect rotate, delete, insert-blank, and move options. Try **Rotate clockwise** on page 2,
@@ -221,10 +235,13 @@ Expect the tool to stay on. Click the pin again: it goes back to single use.
 Use `plan_v1.pdf`, page 1.
 
 **T23 Calibrate.** Open the **Measure** group, choose **Calibrate scale**. Drag along the dimension line from its left end (about x=100) to its
-right end (about x=460). Type `20` and choose `ft`. Choose "This page". Expect the status bar to show `Scale: 1 in = 4 ft`.
+right end (about x=460). Type `20` and choose `ft`. Choose "This page". Expect the status bar to show `Scale: 1 in = 4'-0"` and the right end of the navigation bar to show `1 in = 4'-0"`. A drag is never exact to the point, so the scale is rounded
+to 1/16 in, the same way measurements are, and may read `4'-0 1/16"` or `3'-11 15/16"`. Another page you did not calibrate shows `not set`.
+Then choose **Set scale by ratio…** and enter `0.25`, `1`, `ft` for this page: both places change at once to `1 in = 4'-0"`. Metric scales read `1:100` (or `1:10000`, not `1:1e+04`),
+and an enlargement such as 2 mm of paper to 1 mm real reads `2:1`.
 
 **T24 Length, perimeter, area, angle, count.** Use **Length** (click points, double-click to finish) along the dimension line:
-expect about **20 ft** and a label on the page. Try **Perimeter**, **Area** (draw round room 1), **Rectangle area**, **Ellipse area**,
+expect about **20 ft** and a label on the page. Between clicks a dashed line follows the pointer from the last point. Try **Perimeter**, **Area** (draw round room 1), **Rectangle area**, **Ellipse area**,
 **Volume** (set *Depth* in the toolbar first), **Diameter**, **Angle** (3 clicks), and **Count** (click 5 times; type a group name such as
 `Door` in the box first). Expect a label for each and correct values. Count stays on until you pick Select (press V).
 
@@ -246,14 +263,14 @@ Switch to the **Properties** panel, draw a new length, select a row in the Marku
 Expect the new length counted in the table, and the Markups List row still selected.
 
 **T28a Revu scales and measurements.** Open `tests/data/revu/RevuTest.pdf`, which was calibrated and measured in Bluebeam Revu.
-Expect the status bar to show `Scale: 1 in = 8 ft (viewports on page)`. Measure a length inside each of the two small viewports on the
+Expect the status bar to show `Scale: 1 in = 8'-0" (viewports on page)`. Measure a length inside each of the two small viewports on the
 right: it must use 1 in = 4 ft. Compare the Markups List and the **Measurements** panel with `RevuTest.csv` in the same folder: the four
 Length Measurements (60', 30', 4', 1'-8"), the two Polylength Measurements (108'-3 1/2", 36'-1"), the Area Measurement (471.48 sq ft)
 and one Count Measurement of 7 must match. Change the page scale, save, close and open the file again: your scale must stay.
 Resize the 60' length a little: its value must stay near 60', because it keeps its own Revu scale. Then calibrate the
 saved file again in Revu at a new scale and open it in OpenRevu: expect the new Revu scale. Last, open `plan_v1.pdf` and insert
 `RevuTest.pdf` before page 1 (**Document > Insert pages from PDF…**). Expect the status bar on the new page 1 to show
-`Scale: 1 in = 8 ft (viewports on page)`, and the same after you save, close and open the file again.
+`Scale: 1 in = 8'-0" (viewports on page)`, and the same after you save, close and open the file again.
 
 **T28b OpenRevu scales and measurements in Revu.** Needs Bluebeam Revu. Open a blank sheet in OpenRevu. Set the default scale to
 1/8" = 1'-0" and give page 2 (if any) its own scale of 1/4" = 1'-0". Add a viewport at 1" = 10'. Draw a length, a polylength and an

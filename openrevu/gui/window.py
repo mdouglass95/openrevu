@@ -13,6 +13,7 @@ from .edit import EditMixin
 from .files import FilesMixin, SIGNED_NOTICE
 from .main_toolbar import MainToolbarMixin
 from .menus import MenusMixin
+from .navigation_bar import NavigationBar
 from .ops import DocumentOps, ERRORS
 from .panels.bookmarks import BookmarksPanelMixin
 from .panels.dock import PanelDocksMixin
@@ -49,7 +50,14 @@ class Main(
         self.stack = W.QStackedWidget()
         self.stack.addWidget(self.start)
         self.stack.addWidget(self.tabs)
-        self.setCentralWidget(self.stack)
+        self.nav_bar = NavigationBar()
+        centre = W.QWidget()
+        column = W.QVBoxLayout(centre)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.stack, 1)
+        column.addWidget(self.nav_bar)           # under the workspace, above the bottom panel
+        self.setCentralWidget(centre)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
         self.start.open_requested.connect(self.open_dialog)
@@ -122,6 +130,7 @@ class Main(
         """The start page with no document open, the document tabs otherwise."""
         has_doc = bool(self.tabs.count())
         self._bar_for_document(has_doc)
+        self.nav_bar.setVisible(has_doc)
         self._show_docks(has_doc)
         if has_doc:
             self.stack.setCurrentIndex(1)
@@ -149,6 +158,9 @@ class Main(
         cv.selection_changed.connect(self._selection_changed)
         cv.page_changed.connect(lambda _i: self._update_status_widgets())
         cv.zoom_changed.connect(lambda _z: self._update_status_widgets())
+        cv.history_changed.connect(self._update_status_widgets)
+        cv.cursor_moved.connect(self._show_cursor)
+        cv.cursor_left.connect(lambda: self.lbl_coords.setText(""))
         cv.tool_done.connect(self._tool_done)
         cv.context_requested.connect(self._canvas_menu)
         self._give_canvas_the_bar_settings(cv)

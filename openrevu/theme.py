@@ -184,6 +184,7 @@ QTabBar::tab:selected { background: $panel; color: $text; border-bottom: 2px sol
 QTabBar::close-button { image: url($assets/close.png); subcontrol-position: right; border-radius: 3px; }
 QTabBar::close-button:hover { background: $raised; }
 
+QWidget#navigationBar { background: $window; border-top: 1px solid $border; }
 QWidget#panelHeader { background: $window; border-bottom: 1px solid $border; }
 QLabel[role="panelTitle"] { font-weight: 600; }
 QToolButton#panelSwitcher { padding: 0 4px; color: $muted; }

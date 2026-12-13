@@ -84,13 +84,14 @@ The window follows the Revu workflow.
 | Part | What it does |
 |---|---|
 | **Start page** | Shows when no file is open. Use it to open a file or pick a recent file. |
-| **Toolbar** | Open, save, undo, redo, Select, Pan, tool groups, zoom, and page buttons. |
+| **Toolbar** | Open, save, undo, redo, Select, Pan, and the tool groups. |
 | **Tool groups** | **Shapes**, **Text & Review**, **Stamp & Sign**, and **Measure**. Each button remembers the last tool that you used. Click the small chevron beside it to see all tools in the group. |
 | **Properties toolbar** | Line and fill colour, width, and opacity. It changes the selected markup. With a drawing tool that uses them active and nothing selected, it sets the values for new markups. Otherwise, with nothing selected, it shows the file name and page count. |
 | **Left panel** | Thumbnails, Bookmarks, Search, and Layers. |
 | **Right panel** | Properties, Tool Chest, and Measurements. |
 | **Markups List** | A table of all markups, below the page. |
-| **Status bar** | Shows the scale of the page, the page number, and the zoom. |
+| **Navigation bar** | Under the page. Page buttons, a page box that takes a page label or number, Back and Forward through the views you jumped between, zoom, and the page size and scale at the right. |
+| **Status bar** | Shows the pointer position on the page and the scale of the page. |
 
 Point to an icon to see its name and shortcut.
 
@@ -134,7 +135,7 @@ Links to files and programs are never opened.
 5. Open **Measurement summary** to see the totals.
 
 You can also set the scale as a ratio. Use the menu **Measure > Set scale by ratio**, or the **Measurements** panel.
-The status bar always shows the scale of the current page.
+The status bar and the navigation bar show the scale of the current page, or `not set` until you set one.
 
 To measure a room, pick **Fill** and click inside the room. OpenRevu finds the walls.
 It removes columns and other solid objects from the area.

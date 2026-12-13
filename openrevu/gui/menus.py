@@ -65,6 +65,10 @@ class MenusMixin:
         self._act(v, "Fit page", lambda: self.cv and self.cv.fit_page(), "Ctrl+9", tool_icon("fit-page"))
         self._act(v, "Next page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1), "PgDown")
         self._act(v, "Previous page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() - 1), "PgUp")
+        self._act(v, "First page", lambda: self.cv and self.cv.goto_page(0), "Ctrl+Home")
+        self._act(v, "Last page", lambda: self.cv and self.cv.goto_page(self.cv.doc.page_count - 1), "Ctrl+End")
+        self._act(v, "Back", lambda: self.cv and self.cv.back(), "Alt+Left", tool_icon("back"))
+        self._act(v, "Forward", lambda: self.cv and self.cv.forward(), "Alt+Right", tool_icon("forward"))
         v.addSeparator()
         for name in (name for area in self.panel_areas for name in area.panels):
             self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{PANEL_KEYS[name]}")

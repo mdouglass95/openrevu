@@ -21,6 +21,8 @@ def journey(s):
     s.settle()
     s.key("PgDown", s.w.cv)
     s.check(s.w.cv.current_page() == 1, f"PgDown goes to page 2: page index {s.w.cv.current_page()}")
+    box = s.w.nav_bar.page_box.text()
+    s.check(box.startswith("2 (2 of "), f"the navigation bar's page box follows: {box!r}")
     z = s.w.cv.zoom
     s.menu("View > Zoom in")
     s.check(s.w.cv.zoom > z, f"Zoom in raises the zoom: {z:.3f} -> {s.w.cv.zoom:.3f}")

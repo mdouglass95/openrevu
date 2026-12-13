@@ -32,8 +32,10 @@ FILES = {
     # actions and panels
     "open": "folder_open", "save": "save", "undo": "arrow_undo", "redo": "arrow_redo", "zoom-in": "zoom_in",
     "zoom-out": "zoom_out", "fit-width": "arrow_bidirectional_left_right", "fit-page": "full_screen_maximize",
-    "page-up": "chevron_up", "page-down": "chevron_down", "print": "print", "search": "search", "delete": "delete",
-    "copy": "copy", "duplicate": "add_square_multiple", "bookmark": "bookmark", "thumbnails": "grid",
+    "page-up": "chevron_up", "page-down": "chevron_down", "page-first": "openrevu-page-first",
+    "page-last": "openrevu-page-last", "back": "arrow_left", "forward": "arrow_right",
+    "print": "print", "search": "search", "delete": "delete", "copy": "copy", "duplicate": "add_square_multiple",
+    "bookmark": "bookmark", "thumbnails": "grid",
     "layers": "layer_diagonal", "properties": "options", "toolchest": "toolbox", "measure": "ruler",
     "images": "image_multiple", "add": "add", "close": "dismiss", "keep": "pin", "reply": "arrow_reply",
     "auto": "wand", "line-colour": "color_line", "fill-colour": "color_fill", "sheets": "document_multiple",

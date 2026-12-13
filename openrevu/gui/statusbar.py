@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from PyQt5 import QtCore, QtWidgets as W
 
-from ..canvas import PX_PER_PT
 from .panels.widgets import ElidedLabel
 
 
@@ -24,8 +23,12 @@ class StatusBarMixin:
         row.addWidget(self.status_message, 1)
         sb.addPermanentWidget(lead, 1)
         sb.messageChanged.connect(self.status_message.setText)
-        self.lbl_scale, self.lbl_page, self.lbl_zoom = W.QLabel(), W.QLabel(), W.QLabel()
-        for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
+        self.lbl_coords, self.lbl_scale = W.QLabel(), W.QLabel()
+        self.lbl_coords.setToolTip("Pointer position on the page, in inches from its top left corner")
+        self.lbl_coords.ensurePolished()
+        # Wide enough for three digits either side of the point, so the scale beside it stays put as the numbers change.
+        self.lbl_coords.setMinimumWidth(self.lbl_coords.fontMetrics().horizontalAdvance("(000.00, 000.00)"))
+        for lbl in (self.lbl_coords, self.lbl_scale):
             sb.addPermanentWidget(lbl)
         self.restricted_notice = W.QPushButton("This PDF restricts editing")
         self.restricted_notice.setFlat(True)
@@ -38,23 +41,21 @@ class StatusBarMixin:
         self.restricted_notice.hide()
         sb.addPermanentWidget(self.restricted_notice)
 
+    def _show_cursor(self, _page: int, x: float, y: float):
+        self.lbl_coords.setText(f"({x:.2f}, {y:.2f})")
+
     def _update_status_widgets(self):
         cv = self.cv
         restricted = bool(cv) and cv.doc.restricted
         self.restricted_notice.setVisible(restricted)
         self.act_owner_password.setEnabled(restricted)
+        self.nav_bar.show_canvas(cv)
         if not cv:
-            for lbl in (self.lbl_scale, self.lbl_page, self.lbl_zoom):
-                lbl.setText("")
+            self.lbl_coords.setText("")
+            self.lbl_scale.setText("")
             return
         d, p = cv.doc, cv.current_page()
-        sc = d.scale_for(p)
-        self.lbl_scale.setText(f"Scale: 1 in = {sc.unit_per_pt * 72:.4g} {sc.unit}" + (" (viewports on page)" if any(v[0] == p for v in d.viewports) else ""))
-        self.lbl_page.setText(f"Page {p + 1} of {d.page_count}")
-        pct = round(cv.zoom / PX_PER_PT * 100)
-        self.lbl_zoom.setText(f"{pct}%")
-        self._sync_nav(pct, p, d.page_count)
-        sh = d.scale_for(p)
-        self.scale_lbl.setText(f"<b>Page {p + 1}</b><br>1 in on paper = {sh.unit_per_pt * 72:.4g} {sh.unit}<br>"
-                               f"Default: 1 in = {d.default_scale.unit_per_pt * 72:.4g} {d.default_scale.unit}<br>"
+        self.lbl_scale.setText(f"Scale: {d.scale_label(p)}" + (" (viewports on page)" if any(v[0] == p for v in d.viewports) else ""))
+        self.scale_lbl.setText(f"<b>Page {p + 1}</b><br>Scale: {d.scale_label(p)}<br>"
+                               f"Default: {d.scale_label()}<br>"
                                f"Viewports on this page: {sum(1 for v in d.viewports if v[0] == p)}")

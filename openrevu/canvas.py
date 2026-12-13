@@ -1,6 +1,7 @@
 """Continuous-scroll PDF canvas with markup tools, selection, move and resize."""
 from __future__ import annotations
 
+import bisect
 import itertools
 import math
 
@@ -9,6 +10,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets as W
 
 from . import theme
 from .core import UNITS, Document, Markup, Scale
+from .view_history import View, ViewHistory
 
 GAP = 14
 DRAG_TOOLS = {"Rectangle", "Ellipse", "Line", "Arrow", "Cloud", "Highlight", "Underline", "Strikeout",
@@ -44,6 +46,9 @@ class Canvas(W.QGraphicsView):
     zoom_changed = QtCore.pyqtSignal(float)
     tool_done = QtCore.pyqtSignal()  # a markup was placed with the current tool
     context_requested = QtCore.pyqtSignal(object, QtCore.QPoint, int, tuple)  # markup|None, global pos, page, pdf point
+    cursor_moved = QtCore.pyqtSignal(int, float, float)   # the mouse is over this page, at (x, y) inches from its top left
+    cursor_left = QtCore.pyqtSignal()                     # the mouse is no longer over a page
+    history_changed = QtCore.pyqtSignal()                 # can_back or can_forward may have changed
 
     def __init__(self, doc: Document):
         super().__init__()
@@ -60,6 +65,7 @@ class Canvas(W.QGraphicsView):
         self.selected: Markup | None = None
         self.tool_chest_item = None  # callable(pno, pt) when placing a tool chest item
         self._rects: list[QtCore.QRectF] = []
+        self._page_ends: list[float] = []     # each page's bottom plus half a gap, for page_at
         self._pix: dict[int, W.QGraphicsPixmapItem] = {}      # whole page, or a low-resolution backdrop
         self._detail: dict[int, W.QGraphicsPixmapItem] = {}   # full-resolution visible part of a backdrop page
         self._overlay: list = []
@@ -71,10 +77,13 @@ class Canvas(W.QGraphicsView):
         self._mode = None   # 'move' | 'resize' | 'pan' | None
         self._last = None
         self._cur_page = 0
+        self.history = ViewHistory()
+        self._structure = None     # what the pages were at the last layout (see relayout)
         self._hold_render = False  # while True, render_visible does nothing (a zoom is in progress)
         self._wheel_zoom = None    # (zoom, viewport position) of a wheel zoom waiting to settle
         self._settle_timer = QtCore.QTimer(self, singleShot=True, interval=ZOOM_SETTLE_MS)
         self._settle_timer.timeout.connect(self._settle_wheel_zoom)
+        self.viewport().setMouseTracking(True)    # cursor_moved needs moves with no button down
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
         self.horizontalScrollBar().valueChanged.connect(self.render_visible)
         self.relayout()
@@ -105,12 +114,23 @@ class Canvas(W.QGraphicsView):
         self._overlay.clear()
         self._hit_items.clear()
         self._rects = []
+        structure = []
         y, maxw = GAP, 0
         for p in self.doc.doc:
-            w, h = p.rect.width * self.zoom, p.rect.height * self.zoom
+            rect = p.rect
+            w, h = rect.width * self.zoom, rect.height * self.zoom
             self._rects.append(QtCore.QRectF(0, y, w, h))
+            structure.append((p.xref, p.rotation, rect.width, rect.height))
             y += h + GAP
             maxw = max(maxw, w)
+        self._page_ends = [r.bottom() + GAP / 2 for r in self._rects]
+        # A document that fits in view never scrolls, so nothing else pulls the current page back after a delete.
+        self._cur_page = max(0, min(self._cur_page, len(self._rects) - 1))
+        changed = self._structure is not None and structure != self._structure
+        self._structure = structure
+        if changed:                                   # the history names pages by number, and they moved
+            self.history = ViewHistory()
+            self.history_changed.emit()
         for i, r in enumerate(self._rects):
             r.moveLeft((maxw - r.width()) / 2)
             self.scene().addRect(r, QtGui.QPen(QtCore.Qt.NoPen), QtGui.QBrush(QtCore.Qt.white)).setZValue(0)
@@ -222,11 +242,47 @@ class Canvas(W.QGraphicsView):
         self.render_visible()
 
     def goto_page(self, i, y_offset=0.0):
+        """Scroll to page i. This is the one way every jump goes (page buttons, bookmarks, search hits, links,
+        thumbnails, the Markups List), so it is where a jump is recorded for back and forward."""
+        origin = self.view()
         i = max(0, min(len(self._rects) - 1, i))
         self.verticalScrollBar().setValue(int(self._rects[i].top() - GAP + y_offset * self.zoom))
         self._cur_page = i
         self.render_visible()
+        self.history.jump(origin, self.view())
+        self.history_changed.emit()
         self.page_changed.emit(i)
+
+    def view(self) -> View:
+        return View(self._cur_page, self.zoom, (self.horizontalScrollBar().value(), self.verticalScrollBar().value()))
+
+    def _show_view(self, v: View):
+        if v.zoom != self.zoom:
+            self.set_zoom(v.zoom)
+        self.horizontalScrollBar().setValue(v.scroll[0])
+        self.verticalScrollBar().setValue(v.scroll[1])
+        self._cur_page = max(0, min(len(self._rects) - 1, v.page))
+        self.render_visible()
+        self.history_changed.emit()
+        self.page_changed.emit(self._cur_page)
+
+    @property
+    def can_back(self) -> bool:
+        return self.history.can_back
+
+    @property
+    def can_forward(self) -> bool:
+        return self.history.can_forward
+
+    def back(self):
+        v = self.history.back(self.view())
+        if v:
+            self._show_view(v)
+
+    def forward(self):
+        v = self.history.forward(self.view())
+        if v:
+            self._show_view(v)
 
     def current_page(self) -> int:
         return self._cur_page
@@ -284,9 +340,14 @@ class Canvas(W.QGraphicsView):
 
     # ---------- coordinates ----------
     def page_at(self, scene_pt):
-        for i, r in enumerate(self._rects):
-            if r.adjusted(0, -GAP / 2, 0, GAP / 2).contains(scene_pt):
-                return i
+        """The page whose rectangle, widened by half a gap above and below, holds scene_pt, or None. Exactly between two
+        pages both reach the point, and only one may be wide enough in x, so the next page is tried too."""
+        i = bisect.bisect_left(self._page_ends, scene_pt.y())
+        for j in (i, i + 1):
+            if j < len(self._rects):
+                r = self._rects[j]
+                if r.top() - GAP / 2 <= scene_pt.y() and r.left() <= scene_pt.x() <= r.right():
+                    return j
         return None
 
     def _to_pdf(self, pno, scene_pt):
@@ -411,7 +472,21 @@ class Canvas(W.QGraphicsView):
             self._mode, self._last = "pan", ev.pos()
             self._click = (ev.pos(), pno, pt)
 
+    def _report_cursor(self, pos):
+        sp = self.mapToScene(pos)
+        pno = self.page_at(sp)
+        if pno is None or not self._rects[pno].contains(sp):
+            return self.cursor_left.emit()
+        x, y = self._to_pdf(pno, sp)
+        self.cursor_moved.emit(pno, x / 72, y / 72)
+
+    def viewportEvent(self, ev):
+        if ev.type() == QtCore.QEvent.Leave:
+            self.cursor_left.emit()
+        return super().viewportEvent(ev)
+
     def mouseMoveEvent(self, ev):
+        self._report_cursor(ev.pos())
         if self._mode == "pan":
             d = ev.pos() - self._last
             self._last = ev.pos()
