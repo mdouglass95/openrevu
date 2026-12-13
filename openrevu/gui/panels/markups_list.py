@@ -5,7 +5,9 @@ from PyQt5 import QtCore, QtWidgets as W
 
 from ...core import STATUSES, unit_label
 from ...icons import tool_icon
+from ...theme import ROW_PX
 from .properties import custom_text
+from .widgets import ElidedLabel, muted
 
 
 class MarkupsListPanelMixin:
@@ -34,18 +36,27 @@ class MarkupsListPanelMixin:
         b = W.QPushButton("Export summary (CSV)…")
         b.clicked.connect(lambda: self._export("summary"))
         ml.addWidget(b)
-        self._add_panel(self.right_tabs, mw, "Measurements", "measure")
+        self.right_panels.add(mw, "Measurements", "measure", on_shown=self._refresh_markups_if_stale)
 
     def _build_markups_list(self):
         self._rows: list = []                 # the markup behind each Markups List row
         mkw = W.QWidget()
         mkl = W.QVBoxLayout(mkw)
+        mkl.setContentsMargins(6, 4, 6, 4)
+        mkl.setSpacing(4)
         frow = W.QHBoxLayout()
-        self.mk_filter = W.QLineEdit(placeholderText="Filter markups…")
+        frow.setSpacing(6)
+        self.mk_filter = W.QLineEdit(placeholderText="Search markups", maximumWidth=240)
+        self.mk_filter.addAction(tool_icon("search"), W.QLineEdit.LeadingPosition)
+        self.mk_filter_clear = self.mk_filter.addAction(tool_icon("close"), W.QLineEdit.TrailingPosition)
+        self.mk_filter_clear.setToolTip("Clear the search")
+        self.mk_filter_clear.setVisible(False)
+        self.mk_filter_clear.triggered.connect(self.mk_filter.clear)
+        self.mk_filter.textChanged.connect(lambda t: self.mk_filter_clear.setVisible(bool(t)))
         self.mk_status = W.QComboBox()
         self.mk_status.addItems(["Any status"] + [s or "(none)" for s in STATUSES])
-        self.totals = W.QLabel()
-        frow.addWidget(self.mk_filter, 2)
+        self.totals = muted(ElidedLabel())
+        frow.addWidget(self.mk_filter, 1)
         frow.addWidget(self.mk_status)
         frow.addWidget(self.totals, 3)
         mkl.addLayout(frow)
@@ -53,7 +64,10 @@ class MarkupsListPanelMixin:
                                        editTriggers=W.QAbstractItemView.NoEditTriggers, sortingEnabled=True)
         self.mk_table.setHorizontalHeaderLabels(["Page", "Subject", "Type", "Author", "Status", "Comment", "Value"])
         self.mk_table.horizontalHeader().setStretchLastSection(True)
-        self.mk_table.verticalHeader().hide()
+        vh = self.mk_table.verticalHeader()
+        vh.hide()
+        vh.setMinimumSectionSize(ROW_PX)         # the header's own style asks for a little more than a row
+        vh.setDefaultSectionSize(ROW_PX)
         self.mk_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Interactive)   # the user can widen a column
         self.mk_table.setWordWrap(False)
         self.mk_table.setTextElideMode(QtCore.Qt.ElideRight)
@@ -71,18 +85,14 @@ class MarkupsListPanelMixin:
         self.mk_filter.returnPressed.connect(self.refresh_markups)
         self.mk_status.currentIndexChanged.connect(self.refresh_markups)
         mkl.addWidget(self.mk_table)
-        self.d_markups = self._dock("Markups List", mkw, QtCore.Qt.BottomDockWidgetArea)
+        self.bottom_panels.add(mkw, "Markups List", "Note", on_shown=self._refresh_markups_if_stale)
         self._list_stale = self._meas_stale = False    # refresh_markups skipped a hidden part: fill it when shown
-        for dock in (self.d_markups, self.right_dock):
-            dock.visibilityChanged.connect(self._refresh_markups_if_stale)
-        self.right_tabs.currentChanged.connect(self._refresh_markups_if_stale)
 
     def _markups_list_shown(self):
-        """The user's choice (isHidden), not isVisible: a window that is not on screen still counts as shown."""
-        return not self.d_markups.isHidden()
+        return self.bottom_panels.shown("Markups List")
 
     def _measurements_shown(self):
-        return not self.right_dock.isHidden() and self.panel_name(self.right_tabs, self.right_tabs.currentIndex()) == "Measurements"
+        return self.right_panels.shown("Measurements")
 
     def refresh_markups(self):
         """Fill the Markups List with its totals line, and the Measurements table. A part that is not shown is

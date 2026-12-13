@@ -142,20 +142,22 @@ class Session:
         self.settle()
 
     def panel(self, name: str):
-        """Click a side-panel tab by name: Thumbnails, Bookmarks, Search, Layers, Sheets (left);
-        Properties, Tool Chest, Measurements (right)."""
-        from PyQt5 import QtCore, QtTest
-        for tabs, dock in ((self.w.left_tabs, self.w.left_dock), (self.w.right_tabs, self.w.right_dock)):
-            for i in range(tabs.count()):
-                if self.w.panel_name(tabs, i) == name:
-                    if dock.isHidden():
-                        raise JourneyFailed(f"the {dock.windowTitle()!r} dock is hidden; open it from the View menu")
-                    bar = tabs.tabBar()
-                    self.step(f"panel {name}")
-                    QtTest.QTest.mouseClick(bar, QtCore.Qt.LeftButton, pos=bar.tabRect(i).center())
-                    self.settle()
-                    return
-        raise JourneyFailed(f"no panel {name!r}")
+        """Open a panel by clicking its button in the access bar (left, right or bottom): Thumbnails, Bookmarks,
+        Search, Layers, Sheets, Properties, Tool Chest, Measurements, Markups List. A panel that is open already is left
+        as it is, because clicking its button again would collapse it."""
+        from PyQt5 import QtCore, QtTest, QtWidgets as W
+        found = [b for b in self.w.findChildren(W.QToolButton) if b.toolTip() == name and isinstance(b.parent(), W.QToolBar)]
+        if len(found) != 1:
+            raise JourneyFailed(f"{len(found)} access bar buttons for panel {name!r}")
+        button = found[0]
+        if not button.isVisible():
+            raise JourneyFailed(f"the access bar button for {name!r} is not visible (no document is open?)")
+        if button.isChecked():
+            self.step(f"panel {name} (already open)")
+            return
+        self.step(f"panel {name}")
+        QtTest.QTest.mouseClick(button, QtCore.Qt.LeftButton)
+        self.settle()
 
     def button(self, text: str, within=None):
         """Click the visible push button whose label is text (ignoring '&' and a trailing '…')."""

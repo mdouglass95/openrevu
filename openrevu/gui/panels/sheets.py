@@ -35,17 +35,18 @@ class SheetsPanelMixin:
         bexp = W.QPushButton("Export sheet list (CSV)…")
         bexp.clicked.connect(self.export_sheet_csv)
         shl.addWidget(bexp)
-        self._add_panel(self.left_tabs, shw, "Sheets", "sheets")
+        self.left_panels.add(shw, "Sheets", "sheets", on_shown=self.refresh_sheets)
 
     def refresh_sheets(self):
         """Fill the Sheets table. This reads text from every page, so it runs only while the panel is visible."""
-        if self.panel_name(self.left_tabs, self.left_tabs.currentIndex()) != "Sheets" or self.left_dock.isHidden():
+        if not self.left_panels.shown("Sheets"):
             return
         t = self.sheets_table
         if not getattr(self, "_sheets_widened", False):       # the table needs more room than the other panels
             self._sheets_widened = True
-            if self.left_dock.width() < 390:
-                self.resizeDocks([self.left_dock], [400], QtCore.Qt.Horizontal)
+            dock = self.left_panels.dock
+            if dock.width() < 390:
+                self.resizeDocks([dock], [400], QtCore.Qt.Horizontal)
         keep = set(self.sheets_selected_pages())
         t.blockSignals(True)
         t.setRowCount(0)

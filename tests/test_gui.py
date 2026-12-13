@@ -321,13 +321,13 @@ def test_tool_chest_panel_activates_tools_stamps_and_saved(win, monkeypatch, tmp
 def test_start_page_recent_files_and_panels(app, tmp_path):
     d = fitz.open(); d.new_page(); p = str(tmp_path / "r.pdf"); d.save(p)
     w = Main(); w.show(); app.processEvents()
-    assert w.stack.currentWidget() is w.start and w.left_dock.isHidden() and w.d_markups.isHidden()
+    assert w.stack.currentWidget() is w.start and w.left_panels.dock.isHidden() and w.bottom_panels.dock.isHidden()
     assert w.start.recent.item(0).text() == "No recent files"
     w.open(p); app.processEvents()
-    assert w.stack.currentWidget() is w.tabs and not w.left_dock.isHidden() and not w.d_markups.isHidden()
+    assert w.stack.currentWidget() is w.tabs and not w.left_panels.dock.isHidden() and not w.bottom_panels.dock.isHidden()
     assert w.prefs.recent() == [p]
     w.close_tab(0); app.processEvents()
-    assert w.stack.currentWidget() is w.start and w.left_dock.isHidden()
+    assert w.stack.currentWidget() is w.start and w.left_panels.dock.isHidden()
     assert "r.pdf" in w.start.recent.item(0).text()
     opened = []
     w.start.file_requested.connect(opened.append)
@@ -369,8 +369,10 @@ def test_status_bar_zoom_box_layers_and_measurements_panel(win, tmp_path):
     rows = [[w.meas_table.item(r, c).text() for c in range(4)] for r in range(w.meas_table.rowCount())]
     assert rows == [["Door", "2", "2", "ea"]]
     assert "Page 3" in w.scale_lbl.text() and "Viewports on this page: 0" in w.scale_lbl.text()
-    w.show_panel("Measurements"); assert w.panel_name(w.right_tabs, w.right_tabs.currentIndex()) == "Measurements"
-    w.show_panel("Search"); assert w.panel_name(w.left_tabs, w.left_tabs.currentIndex()) == "Search"
+    w.show_panel("Measurements"); app.processEvents()
+    assert w.meas_table.isVisible() and not w.p_subject.isVisible()
+    w.show_panel("Search"); app.processEvents()
+    assert w.search_edit.isVisible() and not w.thumbs.isVisible()
 
 
 def test_layers_panel_toggles_layers(app, tmp_path):
@@ -447,10 +449,10 @@ def test_custom_columns_in_the_list_and_the_properties_panel(win, monkeypatch):
     w.add_column_dialog(); w.add_column_dialog()
     headers = [w.mk_table.horizontalHeaderItem(i).text() for i in range(w.mk_table.columnCount())]
     assert headers[-2:] == ["Cost", "Trade"] and set(w.p_custom_editors) == {"Cost", "Trade"}
-    assert not any(ed.isEnabled() for _c, ed in w.p_custom_editors.values())      # nothing selected yet
+    assert not any(ed.isVisible() for _c, ed in w.p_custom_editors.values())      # nothing selected yet: the editors are hidden
     w.cv.select(w.doc.markups()[0])
     cost, trade = w.p_custom_editors["Cost"][1], w.p_custom_editors["Trade"][1]
-    assert cost.isEnabled() and trade.isEnabled() and [trade.itemText(i) for i in range(trade.count())] == ["", "Electrical", "Plumbing"]
+    assert cost.isVisible() and trade.isVisible() and [trade.itemText(i) for i in range(trade.count())] == ["", "Electrical", "Plumbing"]
     cost.setText("1250.5"); cost.editingFinished.emit()
     trade.setCurrentText("Plumbing"); trade.activated.emit(2)
     assert w.doc.markups()[0].custom() == {"Cost": 1250.5, "Trade": "Plumbing"}
@@ -659,7 +661,7 @@ def test_pages_render_sharp_on_high_dpi_screens(win, monkeypatch):
 def test_window_layout_is_restored_on_the_next_start(app, tmp_path):
     from openrevu.gui import Prefs
     prefs = Prefs(); assert prefs.mem == {}                                                  # in memory during tests
-    w = Main(prefs=prefs); w.resize(1111, 777); w.show(); w.left_dock.hide(); app.processEvents()
+    w = Main(prefs=prefs); w.resize(1111, 777); w.show(); w.left_panels.dock.hide(); app.processEvents()
     w.close()
     assert prefs.get("geometry") is not None and prefs.get("state") is not None
     w2 = Main(prefs=prefs); w2.show(); app.processEvents()
@@ -950,17 +952,17 @@ def test_hidden_markups_list_is_not_rebuilt_until_shown(win, monkeypatch, app):
     w.show_panel("Measurements")
     w.doc.add_length(0, [(10, 100), (160, 100)]); w._after_change()
     assert w.mk_table.rowCount() == 1 and w.meas_table.rowCount() == 1
-    w.d_markups.hide(); w.right_dock.hide(); app.processEvents()
+    w.bottom_panels.dock.hide(); w.right_panels.dock.hide(); app.processEvents()
     calls = _count_refreshes(monkeypatch)
     w.doc.delete(w.doc.markups()[0]); w.doc.add_rect(0, fitz.Rect(100, 200, 200, 260)); w._after_change()
     assert calls == []
     assert w.mk_table.rowCount() == 0 and w._rows == []       # no stale rows to select while hidden
-    w.d_markups.show(); app.processEvents()
+    w.bottom_panels.dock.show(); app.processEvents()
     assert calls == [1] and w.mk_table.rowCount() == 1 and w._rows[0].kind == w.doc.markups()[0].kind
     assert "no measurements yet" in w.totals.text()
-    w.right_dock.show(); app.processEvents()                  # the Measurements table is filled once its dock is back
+    w.right_panels.dock.show(); app.processEvents()                  # the Measurements table is filled once its dock is back
     assert calls == [1, 1] and w.meas_table.rowCount() == 0
-    w._after_change(); w.d_markups.show(); app.processEvents()
+    w._after_change(); w.bottom_panels.dock.show(); app.processEvents()
     assert calls == [1, 1, 1]                                 # shown and up to date: no extra rebuild
     w.show_panel("Properties"); w.doc.add_length(0, [(10, 300), (160, 300)]); w._after_change()
     assert w.meas_table.rowCount() == 0                       # the Measurements tab is behind another tab
@@ -990,7 +992,7 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
     w.show_panel("Sheets")
     calls.clear(); w._after_change()
     assert calls == [1]
-    w.left_dock.hide(); calls.clear(); w._after_change()
+    w.left_panels.dock.hide(); calls.clear(); w._after_change()
     assert calls == []
 
 

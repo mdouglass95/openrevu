@@ -1,83 +1,66 @@
-"""The side docks: tab strips, panel tabs and the order the panels are built in."""
+"""The side and bottom panel areas, and the order the panels are built in."""
 from __future__ import annotations
 
-from PyQt5 import QtCore, QtWidgets as W
+from PyQt5 import QtCore
 
-from ...icons import tool_icon
+from .area import AccessBars, PanelArea
 
 
 class PanelDocksMixin:
-    """Mixed into Main: dock and side-tab plumbing."""
-
-    def _side_tabs(self):
-        t = W.QTabWidget()
-        t.setTabPosition(W.QTabWidget.West)
-        t.setDocumentMode(True)
-        t.setIconSize(QtCore.QSize(22, 22))
-        return t
-
-    def _add_panel(self, tabs, widget, name, icon_name):
-        """Icon-only tab. The name is kept in the tab data and the tooltip."""
-        # Qt turns the contents of a west-side tab 90 degrees counter-clockwise; turn the icon back so it reads upright
-        i = tabs.addTab(widget, tool_icon(icon_name, rotate=90), "")
-        tabs.setTabToolTip(i, name)
-        tabs.tabBar().setTabData(i, name)
-        return i
-
-    @staticmethod
-    def panel_name(tabs, i) -> str:
-        return tabs.tabBar().tabData(i) or ""
-
-    def _dock(self, title, widget, area):
-        d = W.QDockWidget(title, self)
-        d.setObjectName(title)
-        d.setWidget(widget)
-        d.setFeatures(W.QDockWidget.DockWidgetClosable | W.QDockWidget.DockWidgetMovable)
-        self.addDockWidget(area, d)
-        return d
+    """Mixed into Main: the three panel areas (left, right, bottom) and their access bars."""
 
     def _build_panels(self):
-        # ---- left: Thumbnails, Bookmarks, Search, Layers
-        self.left_tabs = self._side_tabs()
+        Qt = QtCore.Qt
+        self.access_bars = AccessBars(self)
+        self.left_panels = PanelArea(self, "Panels", Qt.LeftDockWidgetArea, self.access_bars)
+        self.right_panels = PanelArea(self, "Properties and Tools", Qt.RightDockWidgetArea, self.access_bars)
+        self.bottom_panels = PanelArea(self, "Markups List", Qt.BottomDockWidgetArea, self.access_bars)
+        self.panel_areas = (self.left_panels, self.right_panels, self.bottom_panels)
+
+        # ---- left: Thumbnails, Bookmarks, Search, Layers, Sheets
         self._build_thumbs_panel()
         self._build_bookmarks_panel()
         self._build_search_panel()
         self._build_layers_panel()
         self._build_sheets_panel()
-        self.left_tabs.currentChanged.connect(lambda _i: self.refresh_sheets())
-        self.left_dock = self._dock("Panels", self.left_tabs, QtCore.Qt.LeftDockWidgetArea)
 
         # ---- right: Properties, Tool Chest, Measurements
-        self.right_tabs = self._side_tabs()
         self._build_properties_panel()
         self._build_chest_panel()
         self._build_measurements_panel()
-        self.right_dock = self._dock("Properties and Tools", self.right_tabs, QtCore.Qt.RightDockWidgetArea)
 
+        # ---- bottom: Markups List
         self._build_markups_list()
-        self.resizeDocks([self.left_dock, self.right_dock], [230, 290], QtCore.Qt.Horizontal)
-        self.resizeDocks([self.d_markups], [190], QtCore.Qt.Vertical)
+        self._default_dock_sizes()
 
-    def show_panel(self, name: str):
-        """Bring a panel to the front: Thumbnails, Bookmarks, Search, Layers, Properties, Tool Chest, Measurements."""
-        for tabs, dock in ((self.left_tabs, self.left_dock), (self.right_tabs, self.right_dock)):
-            for i in range(tabs.count()):
-                if self.panel_name(tabs, i) == name:
-                    dock.show()
-                    tabs.setCurrentIndex(i)
-                    return
-        if name == "Markups List":
-            self.d_markups.show()
+    def _default_dock_sizes(self):
+        self.resizeDocks([self.left_panels.dock, self.right_panels.dock], [230, 290], QtCore.Qt.Horizontal)
+        self.resizeDocks([self.bottom_panels.dock], [190], QtCore.Qt.Vertical)
+
+    def _restore_layout(self, geometry, state):
+        """Restore the window layout saved by an earlier run."""
+        self.restoreGeometry(geometry)
+        self.restoreState(state)
+        self.access_bars.rehome()                  # the docks may sit in other areas than the defaults
+        if all(a.dock.isHidden() for a in self.panel_areas):
+            # An earlier version saved the layout on the start page, with every dock hidden: open at the default layout.
+            for a in self.panel_areas:
+                a.dock.show()
+            self._default_dock_sizes()
+
+    def show_panel(self, name: str) -> bool:
+        """Bring a panel to the front, by the name its access bar shows. False when there is no such panel."""
+        return any(area.show(name) for area in self.panel_areas)
 
     def _show_docks(self, on: bool):
-        """Hide the panels on the start page; bring them back as they were when a document opens."""
-        docks = (self.left_dock, self.right_dock, self.d_markups)
-        if on:
-            if getattr(self, "_saved_dock_vis", None):
-                for d, vis in zip(docks, self._saved_dock_vis):
-                    d.setVisible(vis)
-                self._saved_dock_vis = None
-        elif getattr(self, "_saved_dock_vis", None) is None:
-            self._saved_dock_vis = [not d.isHidden() for d in docks]
-            for d in docks:
-                d.hide()
+        """Hide the panels and their bars on the start page; bring them back as they were when a document opens."""
+        self.access_bars.set_visible(on)
+        for a in self.panel_areas:
+            a.resume() if on else a.suspend()
+
+    def createPopupMenu(self):
+        """The right-click menu of the tool bars and docks, without the access bars: they are always there."""
+        menu = super().createPopupMenu()
+        for bar in self.access_bars.bars.values():
+            menu.removeAction(bar.toggleViewAction())
+        return menu

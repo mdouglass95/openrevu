@@ -230,6 +230,29 @@ def _refs(doc, kind, value) -> list[int]:
     return [int(n) for n in re.findall(r"(\d+) \d+ R", value)]
 
 
+@dataclass(frozen=True)
+class Appearance:
+    """How a markup is drawn: RGB colours as floats 0..1 (None: no colour), a line width above 0, an opacity 0..1."""
+    stroke: tuple[float, float, float] | None
+    fill: tuple[float, float, float] | None
+    width: float
+    opacity: float
+
+
+def _rgb(colour) -> tuple[float, float, float] | None:
+    """A PDF colour array (1 value grey, 3 RGB, 4 CMYK) as an RGB triple, or None when there is no colour."""
+    if not colour:
+        return None
+    if len(colour) == 1:
+        return (float(colour[0]),) * 3
+    if len(colour) == 3:
+        return tuple(float(c) for c in colour)
+    if len(colour) == 4:
+        k = colour[3]
+        return tuple((1 - c) * (1 - k) for c in colour[:3])
+    return None
+
+
 class Markup:
     """A PDF annotation plus OpenRevu metadata (measurement, status, replies)."""
 
@@ -383,6 +406,15 @@ class Markup:
         with self._edit():
             self.annot.set_colors(**kw)
             self.annot.update()
+
+    @property
+    def appearance(self) -> Appearance:
+        """The colours, line width and opacity of the markup, with the defaults a viewer applies: width 1 when the
+        markup has none (or 0), opacity 1 when it has none."""
+        a = self.annot
+        width = a.border.get("width", 1)
+        return Appearance(_rgb(a.colors.get("stroke")), _rgb(a.colors.get("fill")),
+                          float(width) if width and width > 0 else 1.0, a.opacity if a.opacity >= 0 else 1.0)
 
     def set_width(self, w):
         """Consecutive width changes of one markup are one undo step (a spin box sends one per click)."""

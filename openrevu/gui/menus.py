@@ -6,6 +6,10 @@ from PyQt5 import QtGui, QtWidgets as W
 from .. import __version__, theme
 from ..icons import tool_icon
 
+# Alt+number per panel. Numbers people already use stay put: Sheets, added later, took the free 8.
+PANEL_KEYS = {"Thumbnails": 1, "Bookmarks": 2, "Search": 3, "Layers": 4, "Properties": 5, "Tool Chest": 6,
+              "Measurements": 7, "Sheets": 8, "Markups List": 9}
+
 
 class MenusMixin:
     """Mixed into Main: the menu bar."""
@@ -62,14 +66,11 @@ class MenusMixin:
         self._act(v, "Next page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() + 1), "PgDown")
         self._act(v, "Previous page", lambda: self.cv and self.cv.goto_page(self.cv.current_page() - 1), "PgUp")
         v.addSeparator()
-        for i, name in enumerate(("Thumbnails", "Bookmarks", "Search", "Layers"), 1):
-            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{i}")
-        for i, name in enumerate(("Properties", "Tool Chest", "Measurements"), 5):
-            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{i}")
-        self._act(v, "Markups List", lambda: self.show_panel("Markups List"), "Alt+9")
+        for name in (name for area in self.panel_areas for name in area.panels):
+            self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{PANEL_KEYS[name]}")
         v.addSeparator()
-        for d in (self.left_dock, self.right_dock, self.d_markups):
-            v.addAction(d.toggleViewAction())
+        for area in self.panel_areas:
+            v.addAction(area.dock.toggleViewAction())
         v.addSeparator()
         self.theme_actions: dict[str, W.QAction] = {}
         group = W.QActionGroup(self)
