@@ -84,7 +84,7 @@ class MainToolbarMixin:
             self.group_buttons[grp].setDefaultAction(self.tool_actions[name])
         for cv in self._canvases():
             cv.set_tool(name)
-        self._show_tool_options(name)
+        self._sync_props_bar()
         if announce:  # a silent switch keeps the result message of the tool that just finished
             hint = TOOL_HINTS.get(name, "")
             self.statusBar().showMessage(f"{LABELS.get(name, name)}. {hint}".strip())

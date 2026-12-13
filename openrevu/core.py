@@ -433,6 +433,7 @@ class Markup:
         return self.d._operation("edit markup", merge)
 
     def set_colors(self, stroke=None, fill=None):
+        """None leaves a colour as it is. An empty fill, `()`, removes the fill."""
         kw = {}
         if stroke is not None:
             kw["stroke"] = stroke

@@ -18,6 +18,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets as W
 FONT_PT = 9
 ICON_PX = 16          # toolbar glyph size
 ROW_PX = 20           # list, tree and table rows
+COLOUR_CHEVRON_PX = 14   # the strip a colour button keeps clear on its right for the chevron: its stylesheet padding and its swatch
 DEFAULT = "dark"
 
 
@@ -128,7 +129,12 @@ QToolButton:hover { background: $raised; }
 QToolButton:pressed, QToolButton:checked { background: $accent_muted; }
 QToolButton:checked:hover { background: $accent_muted; }
 QToolButton[popupMode="1"] { padding-right: 12px; }
-QToolButton#swatch { background: $panel; border: 1px solid $border; }
+QToolButton#colourButton { background: transparent; border: 0; padding: 0 $chevron 0 0; }
+QToolButton#colourButton:hover, QToolButton#colourButton:pressed { background: $raised; }
+QToolButton#colourChip { border: 1px solid $border; border-radius: 0; padding: 0; }
+QToolButton#colourChip:hover { border: 1px solid $accent; }
+QToolBar#PropertiesBar QLabel { padding: 0 2px 0 8px; }
+QLabel#barDocName { font-weight: 600; }
 QToolButton::menu-button { border: 0; width: 12px; background: transparent; }
 QToolButton::menu-arrow { image: url($assets/down.png); width: 8px; height: 8px; }
 QToolButton::menu-indicator { image: url($assets/down.png); width: 8px; height: 8px; subcontrol-position: right center; }
@@ -226,7 +232,7 @@ QPushButton#startAction { padding: 6px 18px; min-height: 22px; }
 
 def stylesheet(t: Tokens) -> str:
     tokens = {f.name: getattr(t, f.name) for f in fields(t)}
-    return STYLESHEET.substitute(tokens, assets=_assets_for(t).as_posix(), row=f"{ROW_PX}px")
+    return STYLESHEET.substitute(tokens, assets=_assets_for(t).as_posix(), row=f"{ROW_PX}px", chevron=f"{COLOUR_CHEVRON_PX}px")
 
 
 
