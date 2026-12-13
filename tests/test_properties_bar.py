@@ -402,3 +402,14 @@ def test_the_swatch_stops_where_the_chevron_strip_starts(win):
     edge = win.btn_stroke.width() - theme.COLOUR_CHEVRON_PX
     assert img.pixelColor(edge - 3, 10).name() == "#0000ff"
     assert img.pixelColor(edge + 3, 10).name() != "#0000ff"
+
+
+def test_files_that_are_gone_do_not_push_real_ones_off_the_recent_list(tmp_path, monkeypatch):
+    from openrevu.gui.prefs import Prefs
+    monkeypatch.setenv("OPENREVU_NO_SETTINGS", "1")
+    kept, new = tmp_path / "kept.pdf", tmp_path / "new.pdf"
+    kept.touch(); new.touch()
+    p = Prefs()
+    p.set("recent", [str(tmp_path / f"gone{i}.pdf") for i in range(10)] + [str(kept)])
+    p.add_recent(str(new))
+    assert p.recent() == [str(new), str(kept)]
