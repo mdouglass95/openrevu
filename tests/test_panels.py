@@ -58,6 +58,21 @@ def bar_side(win, name) -> str:
     return side or ("bottom" if win.statusBar().isAncestorOf(bar) else "nowhere")
 
 
+def open_on(win, area) -> list[str]:
+    """The names of the docked panels open on one side of the window, tabbed ones included."""
+    return [header_title(d) for d in win.findChildren(W.QDockWidget)
+            if win.dockWidgetArea(d) == area and not d.isFloating() and not d.isHidden()]
+
+
+def lit_on(win, side) -> list[str]:
+    """The highlighted icons in one side's access bar."""
+    return [n for n in PANELS if bar_side(win, n) == side and access_button(win, n).isChecked()]
+
+
+DEFAULT_SIDES = {**dict.fromkeys(("Thumbnails", "Bookmarks", "Search", "Layers", "Sheets"), "left"),
+                 **dict.fromkeys(("Properties", "Tool Chest", "Measurements"), "right"), "Markups List": "bottom"}
+
+
 def header_of(dock) -> W.QWidget:
     assert dock.titleBarWidget() is not None, f"{dock.windowTitle()!r} still has the default dock title bar"
     return dock.titleBarWidget()
@@ -167,6 +182,32 @@ def test_moving_a_dock_moves_its_icons_to_that_side(win, app):
     win.addDockWidget(Qt.BottomDockWidgetArea, win.left_panels.dock); app.processEvents()
     assert bar_side(win, "Sheets") == "bottom" and bar_side(win, "Thumbnails") == "bottom"
     assert win.toolBarArea(access_button(win, "Properties").parent()) == Qt.RightToolBarArea
+
+
+def test_dragging_a_panel_to_another_side_moves_only_that_panel(win, app):
+    win.addDockWidget(Qt.LeftDockWidgetArea, dock_of(win, "Properties")); app.processEvents()     # what a drop does
+    assert bar_side(win, "Properties") == "left"
+    assert bar_side(win, "Tool Chest") == "right" and bar_side(win, "Measurements") == "right"
+
+
+def _drop_on_the_left_by_tabbing(win):
+    win.tabifyDockWidget(dock_of(win, "Thumbnails"), dock_of(win, "Properties"))
+
+
+def _drop_on_the_left_by_splitting(win):
+    win.addDockWidget(Qt.LeftDockWidgetArea, dock_of(win, "Properties"), Qt.Vertical)
+
+
+@pytest.mark.parametrize("drop", [_drop_on_the_left_by_tabbing, _drop_on_the_left_by_splitting])
+def test_a_panel_dropped_on_another_side_is_the_one_panel_open_there(win, app, drop):
+    assert open_on(win, Qt.LeftDockWidgetArea) == ["Thumbnails"]
+    drop(win); app.processEvents()
+    assert open_on(win, Qt.LeftDockWidgetArea) == ["Properties"]
+    assert lit_on(win, "left") == ["Properties"] and len(lit_on(win, "right")) <= 1
+    for name in [n for n in PANELS if bar_side(win, n) == "left"]:
+        if not access_button(win, name).isChecked():
+            click(access_button(win, name)); app.processEvents()
+        assert open_on(win, Qt.LeftDockWidgetArea) == [name] and lit_on(win, "left") == [name]
 
 
 def test_a_floating_dock_keeps_its_icons_where_they_were(win, app):
@@ -412,6 +453,18 @@ def _a_click_on_the_bar_brings_each_panel_up(w, app):
         dock_of(w, n).hide(); app.processEvents()
         click(access_button(w, n)); app.processEvents()
         assert not dock_of(w, n).isHidden() and header_title(dock_of(w, n)) == n
+
+
+@pytest.mark.parametrize("state", ["default", "rearranged", "start_page"])
+def test_a_layout_saved_by_an_older_version_opens_at_the_default_layout(app, pdf, state):
+    w = _open_in_restored_window(app, pdf, state)
+    assert open_on(w, Qt.LeftDockWidgetArea) == ["Thumbnails"] and open_on(w, Qt.RightDockWidgetArea) == ["Properties"]
+    assert open_on(w, Qt.BottomDockWidgetArea) == ["Markups List"]
+    assert {n: bar_side(w, n) for n in PANELS} == DEFAULT_SIDES
+    for name in PANELS:
+        if not access_button(w, name).isChecked():
+            click(access_button(w, name)); app.processEvents()
+        assert not dock_of(w, name).isHidden() and header_title(dock_of(w, name)) == name
 
 
 def test_the_default_layout_saved_before_the_access_bars_restores(app, pdf):
