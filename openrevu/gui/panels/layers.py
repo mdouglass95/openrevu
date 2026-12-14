@@ -14,7 +14,7 @@ class LayersPanelMixin:
         self.layer_list.itemChanged.connect(self._layer_toggled)
         ll.addWidget(W.QLabel("Tick a layer to show it."))
         ll.addWidget(self.layer_list)
-        self.left_panels.add(lw, "Layers", "layers")
+        self.panels.add(lw, "Layers", "layers", QtCore.Qt.LeftDockWidgetArea)
 
     def refresh_layers(self):
         self.layer_list.blockSignals(True)

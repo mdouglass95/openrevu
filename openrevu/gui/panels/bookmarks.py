@@ -24,7 +24,7 @@ class BookmarksPanelMixin:
             b.clicked.connect(lambda _=False, f=fn: f())
             row.addWidget(b)
         bl.addLayout(row)
-        self.left_panels.add(bw, "Bookmarks", "bookmark")
+        self.panels.add(bw, "Bookmarks", "bookmark", QtCore.Qt.LeftDockWidgetArea)
 
     def refresh_toc(self):
         self.toc.clear()

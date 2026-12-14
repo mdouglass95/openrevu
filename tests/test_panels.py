@@ -11,17 +11,16 @@ from PyQt5 import QtCore, QtGui, QtTest, QtWidgets as W
 from openrevu import theme
 from openrevu.core import Document
 from openrevu.gui import Main
-from openrevu.gui.panels.area import AccessBars, PanelArea
+from openrevu.gui.panels.panel_docks import PanelDocks
 from openrevu.gui.panels.widgets import ElidedLabel, Section
 from openrevu.gui.prefs import Prefs
 
 DATA = Path(__file__).parent / "data" / "panels"
 Qt = QtCore.Qt
 
-# panel name -> the attribute of the window that holds its area
-PANELS = {**dict.fromkeys(("Thumbnails", "Bookmarks", "Search", "Layers", "Sheets"), "left_panels"),
-          **dict.fromkeys(("Properties", "Tool Chest", "Measurements"), "right_panels"),
-          "Markups List": "bottom_panels"}
+# panel name -> the side it is on in the default layout
+PANELS = {**dict.fromkeys(("Thumbnails", "Bookmarks", "Search", "Layers", "Sheets"), "left"),
+          **dict.fromkeys(("Properties", "Tool Chest", "Measurements"), "right"), "Markups List": "bottom"}
 
 
 @pytest.fixture
@@ -41,7 +40,7 @@ def ink(icon, px=22):
 
 
 def dock_of(win, name) -> W.QDockWidget:
-    return getattr(win, PANELS[name]).dock
+    return win.panels.dock(name)
 
 
 def access_button(win, name) -> W.QToolButton:
@@ -56,6 +55,26 @@ def bar_side(win, name) -> str:
     bar = access_button(win, name).parent()
     side = {Qt.LeftToolBarArea: "left", Qt.RightToolBarArea: "right"}.get(win.toolBarArea(bar))
     return side or ("bottom" if win.statusBar().isAncestorOf(bar) else "nowhere")
+
+
+def open_on(win, area) -> list[str]:
+    """The names of the docked panels open on one side of the window, tabbed ones included."""
+    return [header_title(d) for d in win.findChildren(W.QDockWidget)
+            if win.dockWidgetArea(d) == area and not d.isFloating() and not d.isHidden()]
+
+
+def open_panels(win) -> dict[str, list[str]]:
+    return {side: open_on(win, area) for side, area in (
+        ("left", Qt.LeftDockWidgetArea), ("right", Qt.RightDockWidgetArea), ("bottom", Qt.BottomDockWidgetArea))}
+
+
+DEFAULT_OPEN = {"left": ["Thumbnails"], "right": ["Properties"], "bottom": ["Markups List"]}
+
+
+def lit_on(win, side) -> list[str]:
+    """The highlighted icons in one side's access bar."""
+    return [n for n in PANELS if bar_side(win, n) == side and access_button(win, n).isChecked()]
+
 
 
 def header_of(dock) -> W.QWidget:
@@ -73,6 +92,21 @@ def header_button(dock, tip) -> W.QToolButton:
 
 def click(button):
     QtTest.QTest.mouseClick(button, Qt.LeftButton)
+
+
+def pick_from_header_menu(dock, name) -> list[str]:
+    """Click the header's ▾ button and pick `name` from the menu it opens. Returns the names the menu listed."""
+    listed = []
+
+    def pick():
+        menu = W.QApplication.activePopupWidget()
+        listed.extend(a.text() for a in menu.actions())
+        next(a for a in menu.actions() if a.text() == name).trigger()
+        menu.close()
+
+    QtCore.QTimer.singleShot(0, pick)
+    click(header_of(dock).findChild(W.QToolButton, "panelSwitcher"))
+    return listed
 
 
 def visible_text(win) -> list[str]:
@@ -120,21 +154,18 @@ def test_clicking_the_open_panels_button_collapses_it_and_the_bar_stays(win, app
     assert not dock.isHidden() and button.isChecked() and header_title(dock) == "Layers"
 
 
-def test_only_the_open_panels_button_is_highlighted(win, app):
+def test_only_the_open_panels_button_is_highlighted_and_its_side_shows_only_it(win, app):
     win.show_panel("Search"); app.processEvents()
-    lit = [n for n in PANELS if PANELS[n] == "left_panels" and access_button(win, n).isChecked()]
-    assert lit == ["Search"]
+    assert lit_on(win, "left") == ["Search"] and open_on(win, Qt.LeftDockWidgetArea) == ["Search"]
 
 
-def test_header_menu_switches_panels_and_the_close_button_closes_the_dock(win, app):
-    dock = dock_of(win, "Properties")
-    menu = header_of(dock).findChild(W.QToolButton, "panelSwitcher").menu()
-    names = [a.text() for a in menu.actions() if a.text()]
-    assert names == ["Properties", "Tool Chest", "Measurements"]
-    next(a for a in menu.actions() if a.text() == "Tool Chest").trigger(); app.processEvents()
-    assert header_title(dock) == "Tool Chest" and access_button(win, "Tool Chest").isChecked()
-    click(header_button(dock, "Close panel")); app.processEvents()
-    assert dock.isHidden() and access_button(win, "Tool Chest").isVisible()
+def test_header_menu_lists_the_panels_on_its_side_and_switches_to_one(win, app):
+    listed = pick_from_header_menu(dock_of(win, "Properties"), "Tool Chest")
+    assert listed == ["Properties", "Tool Chest", "Measurements"]
+    app.processEvents()
+    assert open_on(win, Qt.RightDockWidgetArea) == ["Tool Chest"] and lit_on(win, "right") == ["Tool Chest"]
+    click(header_button(dock_of(win, "Tool Chest"), "Close panel")); app.processEvents()
+    assert open_on(win, Qt.RightDockWidgetArea) == [] and access_button(win, "Tool Chest").isVisible()
 
 
 def test_show_panel_with_an_unknown_name_changes_nothing(win, app):
@@ -146,9 +177,7 @@ def test_show_panel_with_an_unknown_name_changes_nothing(win, app):
 # ---------- access bars follow the docks ----------
 
 def test_each_panels_icon_is_in_the_bar_of_the_dock_area_it_sits_in(win):
-    assert {n: bar_side(win, n) for n in PANELS} == {
-        **dict.fromkeys(("Thumbnails", "Bookmarks", "Search", "Layers", "Sheets"), "left"),
-        **dict.fromkeys(("Properties", "Tool Chest", "Measurements"), "right"), "Markups List": "bottom"}
+    assert {n: bar_side(win, n) for n in PANELS} == PANELS
 
 
 def test_the_bottom_icons_sit_at_the_left_end_of_the_status_bar_row(win, app):
@@ -160,21 +189,66 @@ def test_the_bottom_icons_sit_at_the_left_end_of_the_status_bar_row(win, app):
     assert "A message" in visible_text(sb)
 
 
-def test_moving_a_dock_moves_its_icons_to_that_side(win, app):
-    win.addDockWidget(Qt.RightDockWidgetArea, win.bottom_panels.dock); app.processEvents()
+def test_moving_a_panel_moves_its_icon_and_its_header_menu_entry_to_that_side(win, app):
+    win.addDockWidget(Qt.RightDockWidgetArea, dock_of(win, "Markups List")); app.processEvents()
     assert bar_side(win, "Markups List") == "right"
     assert not [b for b in win.statusBar().findChildren(W.QToolButton) if b.isVisible()]    # nothing left in the status bar
-    win.addDockWidget(Qt.BottomDockWidgetArea, win.left_panels.dock); app.processEvents()
-    assert bar_side(win, "Sheets") == "bottom" and bar_side(win, "Thumbnails") == "bottom"
-    assert win.toolBarArea(access_button(win, "Properties").parent()) == Qt.RightToolBarArea
+    assert pick_from_header_menu(dock_of(win, "Markups List"), "Markups List") == [
+        "Properties", "Tool Chest", "Measurements", "Markups List"]
+    win.addDockWidget(Qt.BottomDockWidgetArea, dock_of(win, "Sheets")); app.processEvents()
+    assert bar_side(win, "Sheets") == "bottom" and bar_side(win, "Thumbnails") == "left"
+
+
+def test_dragging_a_panel_to_another_side_moves_only_that_panel(win, app):
+    win.addDockWidget(Qt.LeftDockWidgetArea, dock_of(win, "Properties")); app.processEvents()     # what a drop does
+    assert bar_side(win, "Properties") == "left"
+    assert bar_side(win, "Tool Chest") == "right" and bar_side(win, "Measurements") == "right"
+
+
+def _drop_on_the_left_by_tabbing(win):
+    win.tabifyDockWidget(dock_of(win, "Thumbnails"), dock_of(win, "Properties"))
+
+
+def _drop_on_the_left_by_splitting(win):
+    win.addDockWidget(Qt.LeftDockWidgetArea, dock_of(win, "Properties"), Qt.Vertical)
+
+
+@pytest.mark.parametrize("drop", [_drop_on_the_left_by_tabbing, _drop_on_the_left_by_splitting])
+def test_a_panel_dropped_on_another_side_is_the_one_panel_open_there(win, app, drop):
+    assert open_on(win, Qt.LeftDockWidgetArea) == ["Thumbnails"]
+    drop(win); app.processEvents()
+    assert open_on(win, Qt.LeftDockWidgetArea) == ["Properties"]
+    assert lit_on(win, "left") == ["Properties"] and len(lit_on(win, "right")) <= 1
+    for name in [n for n in PANELS if bar_side(win, n) == "left"]:
+        if not access_button(win, name).isChecked():
+            click(access_button(win, name)); app.processEvents()
+        assert open_on(win, Qt.LeftDockWidgetArea) == [name] and lit_on(win, "left") == [name]
 
 
 def test_a_floating_dock_keeps_its_icons_where_they_were(win, app):
-    dock = win.right_panels.dock
+    dock = dock_of(win, "Properties")
     dock.setFloating(True); app.processEvents()
     assert bar_side(win, "Properties") == "right" and access_button(win, "Properties").isVisible()
     dock.setFloating(False); app.processEvents()
     assert bar_side(win, "Properties") == "right"
+
+
+def test_a_dock_cannot_be_dropped_at_the_top_where_there_is_no_access_bar(win):
+    for name in PANELS:
+        dock = dock_of(win, name)
+        assert not dock.isAreaAllowed(Qt.TopDockWidgetArea)
+        assert all(dock.isAreaAllowed(a)
+                   for a in (Qt.LeftDockWidgetArea, Qt.RightDockWidgetArea, Qt.BottomDockWidgetArea))
+
+
+def test_a_dock_put_at_the_top_keeps_its_icons_in_its_last_bar(win, app):
+    """Qt still docks a panel at the top when code asks it to."""
+    dock = dock_of(win, "Properties")
+    win.addDockWidget(Qt.TopDockWidgetArea, dock); app.processEvents()
+    assert win.dockWidgetArea(dock) == Qt.TopDockWidgetArea
+    assert bar_side(win, "Properties") == "right" and access_button(win, "Properties").isVisible()
+    click(access_button(win, "Properties")); app.processEvents()
+    assert dock.isHidden()
 
 
 def test_the_access_bars_cannot_be_hidden_from_the_right_click_menu(win):
@@ -183,24 +257,29 @@ def test_the_access_bars_cannot_be_hidden_from_the_right_click_menu(win):
     assert not [t for t in texts if "access bar" in t]
 
 
+def test_a_panel_opened_from_the_right_click_menu_takes_the_place_of_the_one_open_on_its_side(win, app):
+    next(a for a in win.createPopupMenu().actions() if a.text() == "Bookmarks").trigger(); app.processEvents()
+    assert open_on(win, Qt.LeftDockWidgetArea) == ["Bookmarks"] and lit_on(win, "left") == ["Bookmarks"]
+
+
 # ---------- start page ----------
 
 def test_the_start_page_hides_the_panels_and_their_bars_and_a_document_brings_them_back(win, app):
     path = win.doc.path
     win.close_tab(0); app.processEvents()
-    assert win.left_panels.dock.isHidden() and not access_button(win, "Thumbnails").isVisible()
+    assert dock_of(win, "Thumbnails").isHidden() and not access_button(win, "Thumbnails").isVisible()
     assert not access_button(win, "Markups List").isVisible()
     win.open(path); app.processEvents()
-    assert not win.left_panels.dock.isHidden() and access_button(win, "Thumbnails").isVisible()
+    assert not dock_of(win, "Thumbnails").isHidden() and access_button(win, "Thumbnails").isVisible()
     assert access_button(win, "Markups List").isVisible()
 
 
 def test_a_dock_the_user_had_closed_stays_closed_after_the_start_page(win, app):
     path = win.doc.path
-    win.right_panels.dock.hide(); app.processEvents()
+    dock_of(win, "Properties").hide(); app.processEvents()
     win.close_tab(0); app.processEvents()
     win.open(path); app.processEvents()
-    assert [not a.dock.isHidden() for a in win.panel_areas] == [True, False, True]
+    assert open_panels(win) == {**DEFAULT_OPEN, "right": []}
 
 
 # ---------- opening and refreshing ----------
@@ -224,50 +303,49 @@ def test_hiding_and_showing_the_window_does_not_read_the_sheets_again(win, app, 
     calls = _count_sheet_reads(monkeypatch)
     win.hide(); app.processEvents(); win.show(); app.processEvents()      # what minimising and restoring does to the docks
     assert calls == []
-    assert win.left_panels.shown("Sheets")
+    assert access_button(win, "Sheets").isChecked()
+
+
+def _bare_window(name) -> tuple[W.QMainWindow, PanelDocks]:
+    """A window with nothing but one panel, on the left."""
+    main = W.QMainWindow()
+    docks = PanelDocks(main)
+    docks.add(W.QLabel(name), name, "search", Qt.LeftDockWidgetArea)
+    return main, docks
 
 
 def test_the_on_shown_hook_runs_when_its_panel_becomes_shown_and_not_otherwise(app):
-    main = W.QMainWindow()
-    area = PanelArea(main, "Test", Qt.LeftDockWidgetArea, AccessBars(main))
+    main, docks = _bare_window("A")
     calls = []
-    area.add(W.QLabel("a"), "A", "search")
-    area.add(W.QLabel("b"), "B", "layers", on_shown=lambda: calls.append("B"))
+    docks.add(W.QLabel("b"), "B", "layers", Qt.LeftDockWidgetArea, on_shown=lambda: calls.append("B"))
     main.show(); app.processEvents()
-    assert calls == []                                        # building the area and showing the window call nothing
-    area.show("B")
+    assert calls == []                                        # building the panels and showing the window call nothing
+    docks.show("B")
     assert calls == ["B"]
-    area.show("B"); area.show("B")
+    docks.show("B"); docks.show("B")
     assert calls == ["B"]                                     # already shown
-    area.show("A"); area.show("B")
+    docks.show("A"); docks.show("B")
     assert calls == ["B", "B"]
     main.hide(); app.processEvents(); main.show(); app.processEvents()
     assert calls == ["B", "B"]                                # the window came back: the panel never went away
-    area.toggle("B"); area.toggle("B")                        # collapse the dock, then open it again
+    docks.toggle("B"); docks.toggle("B")
     assert calls == ["B", "B", "B"]
 
 
-def test_area_show_with_an_unknown_name_is_refused_without_an_error(app):
-    main = W.QMainWindow()
-    area = PanelArea(main, "Test", Qt.LeftDockWidgetArea, AccessBars(main))
-    area.add(W.QLabel("a"), "A", "search")
-    assert area.show("Nope") is False and area.current == "A"
+def test_showing_an_unknown_panel_is_refused_without_an_error(app):
+    main, docks = _bare_window("A")
+    assert docks.show("Nope") is False and docks.shown("A")
 
 
-def test_an_area_remembers_whether_its_dock_was_open_over_a_suspend(app):
-    main = W.QMainWindow()
-    bars = AccessBars(main)
-    open_area, closed_area = (PanelArea(main, t, Qt.LeftDockWidgetArea, bars) for t in ("Open", "Closed"))
-    for a in (open_area, closed_area):
-        a.add(W.QLabel("a"), a.dock.windowTitle() + " panel", "search")
-    closed_area.dock.hide()
+def test_the_panels_open_before_a_suspend_are_open_after_it(app):
+    main, docks = _bare_window("Open")
+    docks.add(W.QLabel("c"), "Closed", "search", Qt.RightDockWidgetArea)
+    docks.dock("Closed").hide()
     main.show(); app.processEvents()
-    for a in (open_area, closed_area):
-        a.suspend()
-    assert open_area.dock.isHidden() and closed_area.dock.isHidden()
-    for a in (open_area, closed_area):
-        a.resume(); a.resume()                                # a second resume changes nothing
-    assert not open_area.dock.isHidden() and closed_area.dock.isHidden()
+    docks.suspend()
+    assert not docks.shown("Open") and not docks.shown("Closed") and docks.bars[Qt.LeftDockWidgetArea].isHidden()
+    docks.resume(); docks.resume()                            # a second resume changes nothing
+    assert docks.shown("Open") and not docks.shown("Closed") and not docks.bars[Qt.LeftDockWidgetArea].isHidden()
 
 
 # ---------- View menu ----------
@@ -382,45 +460,17 @@ def _prefs_from(state: str) -> Prefs:
     return prefs
 
 
-def _open_in_restored_window(app, pdf, state) -> Main:
+@pytest.mark.parametrize("state", ["default", "rearranged", "start_page"])
+def test_a_layout_saved_by_an_older_version_opens_at_the_default_layout(app, pdf, state):
     """tests/data/panels/*.bin were written by the code before the access bars (tests/data/panels/make_state.py)."""
     w = Main(prefs=_prefs_from(state)); w.show(); app.processEvents()
     w.open(pdf); app.processEvents()
-    for name in PANELS:                                      # every panel is reachable from its bar
-        assert access_button(w, name).isVisible()
-    return w
-
-
-def _a_click_on_the_bar_brings_each_panel_up(w, app):
-    for n in ("Thumbnails", "Properties", "Markups List"):
-        dock_of(w, n).hide(); app.processEvents()
-        click(access_button(w, n)); app.processEvents()
-        assert not dock_of(w, n).isHidden() and header_title(dock_of(w, n)) == n
-
-
-def test_the_default_layout_saved_before_the_access_bars_restores(app, pdf):
-    w = _open_in_restored_window(app, pdf, "default")
-    assert [not a.dock.isHidden() for a in w.panel_areas] == [True, True, True]
-    assert w.dockWidgetArea(w.bottom_panels.dock) == Qt.BottomDockWidgetArea
-    assert bar_side(w, "Thumbnails") == "left" and bar_side(w, "Markups List") == "bottom"
-    _a_click_on_the_bar_brings_each_panel_up(w, app)
-
-
-def test_a_rearranged_layout_saved_before_the_access_bars_keeps_each_icon_beside_its_dock(app, pdf):
-    w = _open_in_restored_window(app, pdf, "rearranged")
-    assert w.left_panels.dock.isHidden()
-    assert w.dockWidgetArea(w.bottom_panels.dock) == Qt.RightDockWidgetArea
-    assert bar_side(w, "Markups List") == "right" and bar_side(w, "Properties") == "right"
-    assert bar_side(w, "Thumbnails") == "left"
-    _a_click_on_the_bar_brings_each_panel_up(w, app)
-
-
-def test_a_layout_saved_on_the_start_page_opens_with_the_panels_shown(app, pdf):
-    """Before the access bars, closing the window on the start page saved every dock as hidden."""
-    w = _open_in_restored_window(app, pdf, "start_page")
-    assert [not a.dock.isHidden() for a in w.panel_areas] == [True, True, True]
-    assert all(a.dock.isVisible() for a in w.panel_areas)
-    _a_click_on_the_bar_brings_each_panel_up(w, app)
+    assert open_panels(w) == DEFAULT_OPEN
+    assert {n: bar_side(w, n) for n in PANELS} == PANELS
+    for name in PANELS:
+        if not access_button(w, name).isChecked():
+            click(access_button(w, name)); app.processEvents()
+        assert not dock_of(w, name).isHidden() and header_title(dock_of(w, name)) == name
 
 
 def test_closing_the_window_saves_the_layout_the_user_had_not_the_start_page_one(app, pdf):
@@ -429,4 +479,36 @@ def test_closing_the_window_saves_the_layout_the_user_had_not_the_start_page_one
     w.close(); app.processEvents()                           # closing the tab hid the panels before the layout was saved
     w2 = Main(prefs=prefs); w2.show(); app.processEvents()
     w2.open(pdf); app.processEvents()
-    assert [not a.dock.isHidden() for a in w2.panel_areas] == [True, True, True]
+    assert open_panels(w2) == DEFAULT_OPEN
+
+
+def test_a_panel_moved_to_another_side_is_there_after_a_restart(app, pdf):
+    prefs = Prefs()
+    w = Main(prefs=prefs); w.show(); app.processEvents()
+    w.open(pdf); app.processEvents()
+    w.addDockWidget(Qt.LeftDockWidgetArea, dock_of(w, "Properties")); app.processEvents()
+    w.close(); app.processEvents()
+    w2 = Main(prefs=prefs); w2.show(); app.processEvents()
+    w2.open(pdf); app.processEvents()
+    assert open_panels(w2) == {**DEFAULT_OPEN, "left": ["Properties"], "right": []}
+    assert bar_side(w2, "Properties") == "left" and lit_on(w2, "left") == ["Properties"]
+    assert bar_side(w2, "Tool Chest") == "right" and lit_on(w2, "right") == []
+
+
+def test_a_floating_panel_moved_to_another_side_keeps_its_icon_there_after_a_restart(app, pdf):
+    prefs = Prefs()
+    w = Main(prefs=prefs); w.show(); app.processEvents()
+    w.open(pdf); app.processEvents()
+    w.addDockWidget(Qt.LeftDockWidgetArea, dock_of(w, "Properties")); app.processEvents()
+    dock_of(w, "Properties").setFloating(True); app.processEvents()
+    w.close(); app.processEvents()
+    w2 = Main(prefs=prefs); w2.show(); app.processEvents()
+    w2.open(pdf); app.processEvents()
+    assert dock_of(w2, "Properties").isFloating()
+    assert bar_side(w2, "Properties") == "left"
+
+
+def test_closing_a_panel_while_the_window_is_off_screen_turns_its_icon_off(app):
+    main, docks = _bare_window("A")
+    docks.toggle("A")
+    assert not docks.shown("A") and not docks.panels["A"].bar_action.isChecked()

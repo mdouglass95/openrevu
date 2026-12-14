@@ -19,7 +19,7 @@ class StatusBarMixin:
         row = W.QHBoxLayout(lead)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        row.addWidget(self.access_bars.bars[QtCore.Qt.BottomDockWidgetArea])
+        row.addWidget(self.panels.bars[QtCore.Qt.BottomDockWidgetArea])
         row.addWidget(self.status_message, 1)
         sb.addPermanentWidget(lead, 1)
         sb.messageChanged.connect(self.status_message.setText)

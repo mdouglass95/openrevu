@@ -26,7 +26,7 @@ Preconditions:
 
 - `s.samples()` has run. `s.expected["protected_password"]` is `test123`.
 
-- **Start page.** `s.launch()` with no file. `s.w.stack.currentIndex() == 0` and `s.w.left_panels.dock.isVisible()` is false. Status is `Open a PDF to begin (Ctrl+O)`.
+- **Start page.** `s.launch()` with no file. `s.w.stack.currentIndex() == 0` and `s.w.panels.dock("Thumbnails").isVisible()` is false. Status is `Open a PDF to begin (Ctrl+O)`.
 - **Open two files, one protected.** `s.answer(("getOpenFileNames", [samples / "plan_v1.pdf", samples / "protected.pdf"]), ("getText", "wrong"), ("getText", "test123"))`, then `s.button("Open PDF")`. `steps.md` shows the `Password | Password for protected.pdf:` dialog twice. The tabs read `plan_v1.pdf`, `protected.pdf`.
 - **Launch with files.** `s.launch(pdf)` behaves like `openrevu pdf`. The status reads `plan_v1.pdf: 3 page(s). Pick a tool from the toolbar.`
 - **Next page.** `s.key("PgDown", s.w.cv)`. `s.w.cv.current_page() == 1`.

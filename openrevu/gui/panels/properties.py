@@ -75,7 +75,7 @@ class PropertiesPanelMixin:
         self.p_comment.installEventFilter(self)
         self.p_status.activated.connect(lambda i: self._prop(lambda m: m.set_status(STATUSES[i])))
         self.p_reply.returnPressed.connect(self._add_reply)
-        self.right_panels.add(pw, "Properties", "properties")
+        self.panels.add(pw, "Properties", "properties", QtCore.Qt.RightDockWidgetArea)
 
     def eventFilter(self, obj, ev):
         if obj is self.p_comment and ev.type() == QtCore.QEvent.FocusOut:
