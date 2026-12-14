@@ -111,9 +111,7 @@ class PanelDocks(QtCore.QObject):
         panel = self.panels.get(name)
         if panel is None:
             return False
-        if not panel.dock.isFloating():
-            for other in self._open_beside(panel):
-                other.dock.hide()
+        self._close_beside(panel)
         panel.dock.show()
         panel.dock.raise_()                 # the front tab, when a drop put it in a tab group
         self._sync()
@@ -148,14 +146,20 @@ class PanelDocks(QtCore.QObject):
         return [p for p in self.panels.values() if p is not panel and not p.dock.isHidden()
                 and not p.dock.isFloating() and self.main.dockWidgetArea(p.dock) == area]
 
+    def _close_beside(self, panel: Panel):
+        """Close the other panels docked on `panel`'s side, so that it is the one open there. A floating panel takes
+        no room on a side, so it closes none."""
+        if not panel.dock.isFloating():
+            for other in self._open_beside(panel):
+                other.dock.hide()
+
     def _moved(self, panel: Panel, area: Qt.DockWidgetArea):
         """A drop, or a restored layout: the panel's icon goes to the bar of its side, and an open panel is the one
         open there."""
         if area in self.bars:
             panel.side = area
-        if not panel.dock.isHidden() and not panel.dock.isFloating():
-            for other in self._open_beside(panel):
-                other.dock.hide()
+        if not panel.dock.isHidden():
+            self._close_beside(panel)
         self._rehome()
 
     def _fill_menu(self, menu: W.QMenu, name: str):
