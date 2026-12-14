@@ -1,6 +1,6 @@
 """The panel docks and the access bars that open them.
 
-Every panel has a dock of its own, so dragging a panel's header moves that panel and no other. Each side of the window
+Every panel has a dock of its own. Each side of the window
 (left, right, bottom) has an access bar with the icons of the panels on that side, and shows one docked panel at a time:
 opening a panel, or dropping an open one on a side, closes the other panel docked there. A floating panel takes no room
 on a side and counts on none."""
@@ -22,7 +22,7 @@ SIDES = Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea | Qt.BottomDockWidgetArea
 class Panel:
     name: str
     dock: W.QDockWidget
-    bar_action: W.QAction            # its icon in the access bar
+    bar_action: W.QAction
     side: Qt.DockWidgetArea          # the bar its icon is in: the last side with a bar that it was docked on
     on_shown: Callable[[], None] | None = None     # called when the panel becomes shown, not on each change around it
     was_shown: bool = False
@@ -90,14 +90,14 @@ class PanelDocks(QtCore.QObject):
         dock.setTitleBarWidget(PanelHeader(name, dock.close, lambda menu: self._fill_menu(menu, name)))
         bar_action = W.QAction(tool_icon(icon), name, self, checkable=True, toolTip=name)
         bar_action.triggered.connect(lambda _=False: self.toggle(name))
-        panel = self.panels[name] = Panel(name, dock, bar_action, side)
+        panel = self.panels[name] = Panel(name, dock, bar_action, side, on_shown)
         self.main.addDockWidget(side, dock)
         if self._open_beside(panel):
             dock.hide()
+        panel.was_shown = not dock.isHidden()       # open from the start is not "became shown": building calls no hook
         dock.visibilityChanged.connect(self._sync)
         dock.dockLocationChanged.connect(lambda area: self._moved(panel, area))
         self._rehome()
-        panel.on_shown = on_shown           # set after that sync, so that building the panels calls no hook
 
     def dock(self, name: str) -> W.QDockWidget:
         return self.panels[name].dock
@@ -121,8 +121,15 @@ class PanelDocks(QtCore.QObject):
         """The access bar's click: open the panel, or close it when it is already open."""
         if self.shown(name):
             self.panels[name].dock.hide()
+            self._sync()                    # visibilityChanged does not come while the window is off screen
         else:
             self.show(name)
+
+    def settle(self):
+        """Take each panel's side from where a restored layout put it. restoreState reports a docked panel's move as a
+        drop, but not a floating one's."""
+        for panel in self.panels.values():
+            self._moved(panel, self.main.dockWidgetArea(panel.dock))
 
     def suspend(self):
         """Hide the panels and the bars for the start page, and remember which panels were open."""
@@ -141,14 +148,11 @@ class PanelDocks(QtCore.QObject):
             self._show_bars()
 
     def _open_beside(self, panel: Panel) -> list[Panel]:
-        """The other panels open and docked on the side `panel` is docked on."""
         area = self.main.dockWidgetArea(panel.dock)
         return [p for p in self.panels.values() if p is not panel and not p.dock.isHidden()
                 and not p.dock.isFloating() and self.main.dockWidgetArea(p.dock) == area]
 
     def _close_beside(self, panel: Panel):
-        """Close the other panels docked on `panel`'s side, so that it is the one open there. A floating panel takes
-        no room on a side, so it closes none."""
         if not panel.dock.isFloating():
             for other in self._open_beside(panel):
                 other.dock.hide()

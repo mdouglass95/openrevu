@@ -40,7 +40,14 @@ class PanelDocksMixin:
     def _restore_layout(self, geometry, state):
         """Restore the window layout saved by an earlier run."""
         self.restoreGeometry(geometry)
-        self.restoreState(state, LAYOUT_VERSION)       # a restored dock's move reaches PanelDocks like a drop does
+        if self.restoreState(state, LAYOUT_VERSION):
+            self.panels.settle()
+
+    def _save_layout(self):
+        """Save the window layout for the next run: the one the user had, not the start page's, which hides the panels."""
+        self.prefs.set("geometry", self.saveGeometry())
+        self._show_docks(True)
+        self.prefs.set("state", self.saveState(LAYOUT_VERSION))
 
     def show_panel(self, name: str) -> bool:
         """Bring a panel to the front, by the name its access bar shows. False when there is no such panel."""

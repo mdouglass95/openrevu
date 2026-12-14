@@ -242,7 +242,7 @@ def test_a_dock_cannot_be_dropped_at_the_top_where_there_is_no_access_bar(win):
 
 
 def test_a_dock_put_at_the_top_keeps_its_icons_in_its_last_bar(win, app):
-    """Qt still puts a dock at the top when told to, as a layout saved by an older version can."""
+    """Qt still docks a panel at the top when code asks it to."""
     dock = dock_of(win, "Properties")
     win.addDockWidget(Qt.TopDockWidgetArea, dock); app.processEvents()
     assert win.dockWidgetArea(dock) == Qt.TopDockWidgetArea
@@ -328,7 +328,7 @@ def test_the_on_shown_hook_runs_when_its_panel_becomes_shown_and_not_otherwise(a
     assert calls == ["B", "B"]
     main.hide(); app.processEvents(); main.show(); app.processEvents()
     assert calls == ["B", "B"]                                # the window came back: the panel never went away
-    docks.toggle("B"); docks.toggle("B")                      # close the panel, then open it again
+    docks.toggle("B"); docks.toggle("B")
     assert calls == ["B", "B", "B"]
 
 
@@ -493,3 +493,22 @@ def test_a_panel_moved_to_another_side_is_there_after_a_restart(app, pdf):
     assert open_panels(w2) == {**DEFAULT_OPEN, "left": ["Properties"], "right": []}
     assert bar_side(w2, "Properties") == "left" and lit_on(w2, "left") == ["Properties"]
     assert bar_side(w2, "Tool Chest") == "right" and lit_on(w2, "right") == []
+
+
+def test_a_floating_panel_moved_to_another_side_keeps_its_icon_there_after_a_restart(app, pdf):
+    prefs = Prefs()
+    w = Main(prefs=prefs); w.show(); app.processEvents()
+    w.open(pdf); app.processEvents()
+    w.addDockWidget(Qt.LeftDockWidgetArea, dock_of(w, "Properties")); app.processEvents()
+    dock_of(w, "Properties").setFloating(True); app.processEvents()
+    w.close(); app.processEvents()
+    w2 = Main(prefs=prefs); w2.show(); app.processEvents()
+    w2.open(pdf); app.processEvents()
+    assert dock_of(w2, "Properties").isFloating()
+    assert bar_side(w2, "Properties") == "left"
+
+
+def test_closing_a_panel_while_the_window_is_off_screen_turns_its_icon_off(app):
+    main, docks = _bare_window("A")
+    docks.toggle("A")
+    assert not docks.shown("A") and not docks.panels["A"].bar_action.isChecked()
