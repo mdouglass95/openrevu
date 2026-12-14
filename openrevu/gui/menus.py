@@ -70,11 +70,8 @@ class MenusMixin:
         self._act(v, "Back", lambda: self.cv and self.cv.back(), "Alt+Left", tool_icon("back"))
         self._act(v, "Forward", lambda: self.cv and self.cv.forward(), "Alt+Right", tool_icon("forward"))
         v.addSeparator()
-        for name in (name for area in self.panel_areas for name in area.panels):
+        for name in self.panels.panels:
             self._act(v, f"{name} panel", lambda n=name: self.show_panel(n), f"Alt+{PANEL_KEYS[name]}")
-        v.addSeparator()
-        for area in self.panel_areas:
-            v.addAction(area.dock.toggleViewAction())
         v.addSeparator()
         self.theme_actions: dict[str, W.QAction] = {}
         group = W.QActionGroup(self)

@@ -1,7 +1,7 @@
 """The Search panel."""
 from __future__ import annotations
 
-from PyQt5 import QtWidgets as W
+from PyQt5 import QtCore, QtWidgets as W
 
 
 class SearchPanelMixin:
@@ -17,7 +17,7 @@ class SearchPanelMixin:
         self.search_list.itemClicked.connect(self._goto_hit)
         sl.addWidget(self.search_edit)
         sl.addWidget(self.search_list)
-        self.left_panels.add(sw, "Search", "search")
+        self.panels.add(sw, "Search", "search", QtCore.Qt.LeftDockWidgetArea)
 
     def do_search(self):
         if not self._need_doc() or not self.search_edit.text():

@@ -16,7 +16,7 @@ from .menus import MenusMixin
 from .navigation_bar import NavigationBar
 from .ops import DocumentOps, ERRORS
 from .panels.bookmarks import BookmarksPanelMixin
-from .panels.dock import PanelDocksMixin
+from .panels.dock import LAYOUT_VERSION, PanelDocksMixin
 from .panels.layers import LayersPanelMixin
 from .panels.markups_list import MarkupsListPanelMixin
 from .panels.properties import PropertiesPanelMixin
@@ -201,7 +201,7 @@ class Main(
         recovery.wait()                         # no write may still be running when the app quits
         self.prefs.set("geometry", self.saveGeometry())
         self._show_docks(True)                  # closing the tabs hid the panels: save the layout the user had
-        self.prefs.set("state", self.saveState())
+        self.prefs.set("state", self.saveState(LAYOUT_VERSION))
         ev.accept()
 
     def dragEnterEvent(self, ev):

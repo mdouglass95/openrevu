@@ -36,7 +36,8 @@ class MarkupsListPanelMixin:
         b = W.QPushButton("Export summary (CSV)…")
         b.clicked.connect(lambda: self._export("summary"))
         ml.addWidget(b)
-        self.right_panels.add(mw, "Measurements", "measure", on_shown=self._refresh_markups_if_stale)
+        self.panels.add(mw, "Measurements", "measure", QtCore.Qt.RightDockWidgetArea,
+                        on_shown=self._refresh_markups_if_stale)
 
     def _build_markups_list(self):
         self._rows: list = []                 # the markup behind each Markups List row
@@ -85,14 +86,15 @@ class MarkupsListPanelMixin:
         self.mk_filter.returnPressed.connect(self.refresh_markups)
         self.mk_status.currentIndexChanged.connect(self.refresh_markups)
         mkl.addWidget(self.mk_table)
-        self.bottom_panels.add(mkw, "Markups List", "Note", on_shown=self._refresh_markups_if_stale)
+        self.panels.add(mkw, "Markups List", "Note", QtCore.Qt.BottomDockWidgetArea,
+                        on_shown=self._refresh_markups_if_stale)
         self._list_stale = self._meas_stale = False    # refresh_markups skipped a hidden part: fill it when shown
 
     def _markups_list_shown(self):
-        return self.bottom_panels.shown("Markups List")
+        return self.panels.shown("Markups List")
 
     def _measurements_shown(self):
-        return self.right_panels.shown("Measurements")
+        return self.panels.shown("Measurements")
 
     def refresh_markups(self):
         """Fill the Markups List with its totals line, and the Measurements table. A part that is not shown is

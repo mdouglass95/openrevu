@@ -73,9 +73,9 @@ The column in it is 2 ft x 2 ft, so the room measured with the Fill tool is **ab
 | Main toolbar | first row | Open, Save, Undo, Redo, **Select**, **Pan**, five tool groups. Icons are 16 px in small flat buttons, drawn on a 16 px grid, so their lines are sharp. Measure tools are blue; the checked tool has a quiet fill, no border, and its icon turns the text colour. A disabled button has a dimmed icon. |
 | Tool groups | in the main toolbar | **Shapes**, **Text & Review**, **Stamp & Sign**, **Insert**, **Measure**. Each is an icon-only button with a narrow chevron, no box and no text. The button shows the icon of the last tool you used. The chevron opens the list. Point at the button to read the tool name. |
 | Properties toolbar | second row | Contextual. With nothing selected, it shows the file name and the page count, unless the active tool draws with these fields (Rectangle, Ellipse, Line, Arrow, Polyline, Cloud, Pen, Highlight, Text, Callout, Stamp). With a markup selected, or one of those tools active, it shows **Line:** and **Fill:** swatch buttons (each with a chevron menu), **Width:** in pt, and **Opacity:** in percent. Extra boxes appear for Stamp, Count, and Volume. The pin ("Keep tool") stays at the right end. |
-| Left panel | left | a narrow access bar of five 16 px icons (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets**. The open panel's icon is highlighted. Next to the bar, the panel header shows the open panel's name in bold, a **▾** menu that switches panels, and a close button. |
+| Left panel | left | a narrow access bar of five 16 px icons (point at one to see its name): **Thumbnails, Bookmarks, Search, Layers, Sheets**. The open panel's icon is highlighted. Next to the bar, the panel header shows the open panel's name in bold, a **▾** menu that lists the panels on that side, and a close button. One panel shows on a side at a time. |
 | Right panel | right | the same, with three icons: **Properties, Tool Chest, Measurements** |
-| Access bars | left, right, status bar row | A panel's icons are in the bar of the side its dock is on. Move a dock to another side and its icons follow. A dock cannot be dropped at the top edge. A floating dock keeps its icons where they were. The bars have no hide switch: right-click a tool bar and the list has no access bar entry. |
+| Access bars | left, right, status bar row | A panel's icon is in the bar of the side the panel is on. Drag a panel's header to another side: only that panel moves, and its icon follows. Opening a panel, or dropping one on a side, closes the panel that was open on that side. A panel cannot be dropped at the top edge. A floating panel keeps its icon where it was. The bars have no hide switch: right-click a tool bar and the list has no access bar entry. |
 | Markups List | bottom | the same, with one icon. Its icon sits at the left end of the status bar row, so it takes no row of its own. Its header row has a search box (magnifier, and a clear button once you type), a status filter, and the totals on the right in muted text. Rows are about 20 px tall. |
 | Navigation bar | under the drawing, above the Markups List | first page, previous page, the **page box** (`A-101 (1 of 3)`: the page label, or the number when the file has no labels, and the position), next page, last page, **Back** and **Forward**, zoom out, the zoom box, zoom in, fit width, fit page. At the right end: the page size (`17.00 x 11.00 in`) and the page's scale. Widen the side panels until the centre is narrow: the page size goes first, then the scale, and no two controls overlap. It is hidden on the start page. |
 | Status bar | bottom | the Markups List icon, then a message, then the pointer position on the page, then the scale. The restricted-PDF notice sits at the right when it applies. |
@@ -206,24 +206,29 @@ Expect the **Markups List** (bottom) to show them. Click a row: the markup is se
 Use the search box and the status filter. The list follows the search box once you stop typing for a moment,
 or at once when you press Enter. Click the clear button (×) in the search box: the box empties and every row is back. Click column headers to sort. Drag a column border to widen it.
 Point at a long comment: expect a tooltip with the whole text.
-Close the Markups List (View > Markups List, or the × in its header), add a markup, then open the list again with Alt+9: the new markup is listed
+Close the Markups List (its icon in the status bar row, or the × in its header), add a markup, then open the list again with Alt+9: the new markup is listed
 and the totals line includes it.
 
 **T20b Panel access bars.** Click each icon in the left, right and bottom access bars. Expect the panel to open, its icon
 highlighted, and the header to show its name. Click the highlighted icon again: the panel collapses and the bar stays.
 Open the **▾** menu in a header and pick another panel: it switches, and the bar highlight follows. Click the header's
-close button: the panel closes, and its icon in the bar lights no more. Drag a header to move the panel to another side of the window:
-its icons leave the old bar and appear in the bar on the new side (the bottom bar is the left end of the status bar). Drag a header
+close button: the panel closes, and its icon in the bar lights no more. Drag the Properties header onto the middle of the
+left panel: only Properties moves. Its icon leaves the right bar and appears in the left bar, Tool Chest and Measurements stay
+in the right bar, and Properties is the one panel shown on the left, with only its icon lit. Click each left icon in turn:
+each opens in place of the last, and only its icon is lit. Drag a header near the bottom edge of the left panel, and onto
+the Markups List: the same holds, one panel per side (the bottom bar is the left end of the status bar). Right-click a tool
+bar and pick another panel of an open side: it opens in place of that side's panel. Drag a header
 to the top edge of the window: no drop place opens there, and nothing goes wrong when you let go. Float a panel:
-its icons stay where they were. The View menu lists all nine panels with Alt+1 to Alt+9: Alt+1 to Alt+4 the left panels, Alt+5 to Alt+7 Properties, Tool Chest and Measurements, Alt+8 Sheets, Alt+9 Markups List.
+its icon stays where it was. The View menu lists all nine panels with Alt+1 to Alt+9: Alt+1 to Alt+4 the left panels, Alt+5 to Alt+7 Properties, Tool Chest and Measurements, Alt+8 Sheets, Alt+9 Markups List.
 Show a status message (for example, save a file): the Markups List icon stays beside it. Open the Sheets panel, then minimise and
 restore the window: the sheet list does not flicker or reload.
 Select a markup: the **Properties** panel shows **General** and **Appearance** sections. Click a section name to fold it.
 Appearance shows the line and fill colour as a swatch and a hex value ("None" when the markup has no fill), the width, and the
 opacity. They match the Properties toolbar. A grey or CMYK colour shows as the RGB it draws as.
 Select nothing: the panel shows only a muted "Select a markup to see its properties." Close the program with a file open
-and start it again: the panels are where you left them, and open a file to see them come back. If an earlier version left
-every panel hidden (it saved the layout while on the start page), the panels now open at the default layout.
+and start it again: the panels are where you left them, and open a file to see them come back. A layout saved by an earlier
+version, with one dock for each side, is not restored: the panels open at the default layout, with Thumbnails, Properties and
+Markups List shown.
 
 **T21 Keep tool.** Click the pin at the right end of the Properties toolbar. Choose Rectangle and place three rectangles in a row.
 Expect the tool to stay on. Click the pin again: it goes back to single use.

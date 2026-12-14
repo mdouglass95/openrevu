@@ -321,13 +321,14 @@ def test_tool_chest_panel_activates_tools_stamps_and_saved(win, monkeypatch, tmp
 def test_start_page_recent_files_and_panels(app, tmp_path):
     d = fitz.open(); d.new_page(); p = str(tmp_path / "r.pdf"); d.save(p)
     w = Main(); w.show(); app.processEvents()
-    assert w.stack.currentWidget() is w.start and w.left_panels.dock.isHidden() and w.bottom_panels.dock.isHidden()
+    shown = lambda: [w.panels.shown(n) for n in ("Thumbnails", "Markups List")]
+    assert w.stack.currentWidget() is w.start and shown() == [False, False]
     assert w.start.recent.item(0).text() == "No recent files"
     w.open(p); app.processEvents()
-    assert w.stack.currentWidget() is w.tabs and not w.left_panels.dock.isHidden() and not w.bottom_panels.dock.isHidden()
+    assert w.stack.currentWidget() is w.tabs and shown() == [True, True]
     assert w.prefs.recent() == [p]
     w.close_tab(0); app.processEvents()
-    assert w.stack.currentWidget() is w.start and w.left_panels.dock.isHidden()
+    assert w.stack.currentWidget() is w.start and shown() == [False, False]
     assert "r.pdf" in w.start.recent.item(0).text()
     opened = []
     w.start.file_requested.connect(opened.append)
@@ -653,7 +654,7 @@ def test_pages_render_sharp_on_high_dpi_screens(win, monkeypatch):
 def test_window_layout_is_restored_on_the_next_start(app, tmp_path):
     from openrevu.gui import Prefs
     prefs = Prefs(); assert prefs.mem == {}                                                  # in memory during tests
-    w = Main(prefs=prefs); w.resize(1111, 777); w.show(); w.left_panels.dock.hide(); app.processEvents()
+    w = Main(prefs=prefs); w.resize(1111, 777); w.show(); w.panels.dock("Thumbnails").hide(); app.processEvents()
     w.close()
     assert prefs.get("geometry") is not None and prefs.get("state") is not None
     w2 = Main(prefs=prefs); w2.show(); app.processEvents()
@@ -944,20 +945,20 @@ def test_hidden_markups_list_is_not_rebuilt_until_shown(win, monkeypatch, app):
     w.show_panel("Measurements")
     w.doc.add_length(0, [(10, 100), (160, 100)]); w._after_change()
     assert w.mk_table.rowCount() == 1 and w.meas_table.rowCount() == 1
-    w.bottom_panels.dock.hide(); w.right_panels.dock.hide(); app.processEvents()
+    w.panels.dock("Markups List").hide(); w.panels.dock("Measurements").hide(); app.processEvents()
     calls = _count_refreshes(monkeypatch)
     w.doc.delete(w.doc.markups()[0]); w.doc.add_rect(0, fitz.Rect(100, 200, 200, 260)); w._after_change()
     assert calls == []
     assert w.mk_table.rowCount() == 0 and w._rows == []       # no stale rows to select while hidden
-    w.bottom_panels.dock.show(); app.processEvents()
+    w.panels.dock("Markups List").show(); app.processEvents()
     assert calls == [1] and w.mk_table.rowCount() == 1 and w._rows[0].kind == w.doc.markups()[0].kind
     assert "no measurements yet" in w.totals.text()
-    w.right_panels.dock.show(); app.processEvents()                  # the Measurements table is filled once its dock is back
+    w.panels.dock("Measurements").show(); app.processEvents()      # the Measurements table is filled once its panel is back
     assert calls == [1, 1] and w.meas_table.rowCount() == 0
-    w._after_change(); w.bottom_panels.dock.show(); app.processEvents()
+    w._after_change(); w.panels.dock("Markups List").show(); app.processEvents()
     assert calls == [1, 1, 1]                                 # shown and up to date: no extra rebuild
     w.show_panel("Properties"); w.doc.add_length(0, [(10, 300), (160, 300)]); w._after_change()
-    assert w.meas_table.rowCount() == 0                       # the Measurements tab is behind another tab
+    assert w.meas_table.rowCount() == 0                       # the Measurements panel gave way to Properties
     w.show_panel("Measurements")
     assert calls == [1, 1, 1, 1, 1] and w.meas_table.rowCount() == 1
 
@@ -984,7 +985,7 @@ def test_edits_do_not_read_sheets_while_the_sheets_panel_is_not_shown(win, monke
     w.show_panel("Sheets")
     calls.clear(); w._after_change()
     assert calls == [1]
-    w.left_panels.dock.hide(); calls.clear(); w._after_change()
+    w.panels.dock("Sheets").hide(); calls.clear(); w._after_change()
     assert calls == []
 
 
@@ -1110,7 +1111,8 @@ def test_the_navigation_bar_sits_under_the_workspace_and_replaces_the_toolbar_co
     w = win
     assert w.nav_bar.isVisible()
     assert w.nav_bar.geometry().top() >= w.stack.geometry().bottom()           # under the workspace
-    assert w.nav_bar.geometry().bottom() <= w.bottom_panels.dock.geometry().top() or w.bottom_panels.dock.isHidden()
+    markups_list = w.panels.dock("Markups List")
+    assert w.nav_bar.geometry().bottom() <= markups_list.geometry().top() or markups_list.isHidden()
     toolbar_widgets = {type(b).__name__ for b in w.findChild(QtWidgets.QToolBar, "Main").findChildren(QtWidgets.QWidget)}
     assert "QComboBox" not in toolbar_widgets and "QSpinBox" not in toolbar_widgets      # zoom and page boxes moved
     w.close_tab(0)
