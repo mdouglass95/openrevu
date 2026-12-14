@@ -480,3 +480,16 @@ def test_closing_the_window_saves_the_layout_the_user_had_not_the_start_page_one
     w2 = Main(prefs=prefs); w2.show(); app.processEvents()
     w2.open(pdf); app.processEvents()
     assert open_panels(w2) == DEFAULT_OPEN
+
+
+def test_a_panel_moved_to_another_side_is_there_after_a_restart(app, pdf):
+    prefs = Prefs()
+    w = Main(prefs=prefs); w.show(); app.processEvents()
+    w.open(pdf); app.processEvents()
+    w.addDockWidget(Qt.LeftDockWidgetArea, dock_of(w, "Properties")); app.processEvents()
+    w.close(); app.processEvents()
+    w2 = Main(prefs=prefs); w2.show(); app.processEvents()
+    w2.open(pdf); app.processEvents()
+    assert open_panels(w2) == {**DEFAULT_OPEN, "left": ["Properties"], "right": []}
+    assert bar_side(w2, "Properties") == "left" and lit_on(w2, "left") == ["Properties"]
+    assert bar_side(w2, "Tool Chest") == "right" and lit_on(w2, "right") == []

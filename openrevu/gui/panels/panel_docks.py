@@ -126,11 +126,6 @@ class PanelDocks(QtCore.QObject):
         else:
             self.show(name)
 
-    def settle(self):
-        """Take the sides and the open panels from the docks as Qt placed them, after a saved layout is restored."""
-        for panel in self.panels.values():
-            self._moved(panel, self.main.dockWidgetArea(panel.dock))
-
     def suspend(self):
         """Hide the panels and the bars for the start page, and remember which panels were open."""
         if self._open_before_suspend is None:
@@ -173,12 +168,13 @@ class PanelDocks(QtCore.QObject):
                 action.triggered.connect(lambda _=False, n=p.name: self.show(n))
 
     def _rehome(self):
-        """Put each panel's icon in the bar of its side."""
-        for bar in self.bars.values():
-            for action in bar.actions():
-                bar.removeAction(action)
-        for panel in self.panels.values():
-            self.bars[panel.side].addAction(panel.bar_action)
+        """Put each panel's icon in the bar of its side. A bar whose icons did not change keeps its buttons."""
+        for side, bar in self.bars.items():
+            icons = [p.bar_action for p in self.panels.values() if p.side == side]
+            if bar.actions() != icons:
+                for action in bar.actions():
+                    bar.removeAction(action)
+                bar.addActions(icons)
         self._show_bars()
         self._sync()
 

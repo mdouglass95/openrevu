@@ -40,8 +40,7 @@ class PanelDocksMixin:
     def _restore_layout(self, geometry, state):
         """Restore the window layout saved by an earlier run."""
         self.restoreGeometry(geometry)
-        if self.restoreState(state, LAYOUT_VERSION):
-            self.panels.settle()
+        self.restoreState(state, LAYOUT_VERSION)       # a restored dock's move reaches PanelDocks like a drop does
 
     def show_panel(self, name: str) -> bool:
         """Bring a panel to the front, by the name its access bar shows. False when there is no such panel."""
