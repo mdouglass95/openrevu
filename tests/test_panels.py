@@ -177,6 +177,22 @@ def test_a_floating_dock_keeps_its_icons_where_they_were(win, app):
     assert bar_side(win, "Properties") == "right"
 
 
+def test_a_dock_cannot_be_dropped_at_the_top_where_there_is_no_access_bar(win):
+    for area in win.panel_areas:
+        assert not area.dock.isAreaAllowed(Qt.TopDockWidgetArea)
+        assert all(area.dock.isAreaAllowed(a) for a in (Qt.LeftDockWidgetArea, Qt.RightDockWidgetArea,
+                                                        Qt.BottomDockWidgetArea))
+
+
+def test_a_dock_put_at_the_top_keeps_its_icons_in_its_last_bar(win, app):
+    """Qt still puts a dock at the top when told to, as a layout saved by an older version can."""
+    win.addDockWidget(Qt.TopDockWidgetArea, win.right_panels.dock); app.processEvents()
+    assert win.dockWidgetArea(win.right_panels.dock) == Qt.TopDockWidgetArea
+    assert bar_side(win, "Properties") == "right" and access_button(win, "Properties").isVisible()
+    click(access_button(win, "Properties")); app.processEvents()
+    assert win.right_panels.dock.isHidden()
+
+
 def test_the_access_bars_cannot_be_hidden_from_the_right_click_menu(win):
     texts = [a.text() for a in win.createPopupMenu().actions()]
     assert "Properties" in texts and "Markups List" in texts       # the main tool bar and a dock are still listed

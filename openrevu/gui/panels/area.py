@@ -114,6 +114,8 @@ class PanelArea(QtCore.QObject):
         self.dock.setObjectName(title)      # the saved window layout finds the dock by this name
         self.dock.setWidget(self.stack)
         self.dock.setFeatures(W.QDockWidget.DockWidgetClosable | W.QDockWidget.DockWidgetMovable)
+        # only the areas with an access bar: a dock at the top would have nowhere to put its icons
+        self.dock.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea | Qt.BottomDockWidgetArea)
         self.header = PanelHeader(self.dock.close)
         self.dock.setTitleBarWidget(self.header)
         main.addDockWidget(dock_area, self.dock)
@@ -124,9 +126,11 @@ class PanelArea(QtCore.QObject):
 
     @property
     def home(self):
-        """The dock area the dock sits in, and so the bar its icons are in. A floating dock keeps its last one."""
+        """The dock area the dock sits in, and so the bar its icons are in. A floating dock keeps its last one, and so
+        does a dock in an area with no bar: the user cannot drop one at the top, but a layout saved before the access
+        bars can put one there."""
         where = self.main.dockWidgetArea(self.dock)
-        if where != Qt.NoDockWidgetArea:
+        if where in self.bars.bars:
             self._home = where
         return self._home
 
